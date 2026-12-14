@@ -1,0 +1,30 @@
+# TLS reverse proxy for the AniMark runner (Caddy 2, installed on the runner host).
+# Replace the host name and certificate paths, then: caddy validate --config Caddyfile && caddy reload
+{
+	# no ACME / OCSP traffic from inside the VPC
+	auto_https disable_certs
+}
+
+https://animark-runner.corp.example.com {
+	# certificate issued by your internal CA
+	tls /etc/caddy/certs/runner.crt /etc/caddy/certs/runner.key
+
+	header Strict-Transport-Security "max-age=31536000"
+
+	@runner path /health /render /api/mcp
+	handle @runner {
+		request_body {
+			max_size 1MB
+		}
+		reverse_proxy 127.0.0.1:8787 {
+			transport http {
+				# GIF / MP4 renders may take up to ANIMARK_RUNNER_RENDER_TIMEOUT_MS
+				response_header_timeout 150s
+			}
+		}
+	}
+
+	handle {
+		respond 404
+	}
+}

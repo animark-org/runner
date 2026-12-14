@@ -1,0 +1,43 @@
+name: Feature request
+description: Suggest an improvement to the CLI or the deployment templates
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: This repository is public. Remove tokens, API keys, internal host names and confidential diagrams.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+    validations:
+      required: true
+  - type: input
+    id: cli-version
+    attributes:
+      label: CLI version
+      placeholder: 1.0.0
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options:
+        - SaaS cloud
+        - Enterprise VPC
+        - Local daemon
+  - type: input
+    id: image
+    attributes:
+      label: Image tag
+      placeholder: ghcr.io/animark-org/runner:latest
+  - type: textarea
+    id: command
+    attributes:
+      label: Command you wish worked
+      render: shell

@@ -1,0 +1,38 @@
+{
+  "name": "@animark-org/runner",
+  "version": "1.0.0",
+  "description": "Render, validate and lint AniMark diagrams from the command line, against a local animark-runner container or the AniMark cloud",
+  "keywords": ["animark", "cli", "diagram", "architecture", "lint", "ci", "mermaid", "vpc"],
+  "license": "MIT",
+  "author": "Animark",
+  "homepage": "https://github.com/animark-org/runner#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/animark-org/runner.git"
+  },
+  "bugs": {
+    "url": "https://github.com/animark-org/runner/issues"
+  },
+  "bin": {
+    "animark": "dist/cli.js"
+  },
+  "files": ["dist", "deploy", "README.md", "CHANGELOG.md", "LICENSE"],
+  "engines": {
+    "node": ">=22.17"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "esbuild": "^0.28.2",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.7"
+  }
+}

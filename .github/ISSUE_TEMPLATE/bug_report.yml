@@ -1,0 +1,50 @@
+name: Bug report
+description: Something in the CLI or the deployment templates does not work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: This repository is public. Remove tokens, API keys, internal host names and confidential diagrams.
+  - type: input
+    id: cli-version
+    attributes:
+      label: CLI version
+      description: Output of `animark --version`
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options:
+        - SaaS cloud
+        - Enterprise VPC
+        - Local daemon
+    validations:
+      required: true
+  - type: input
+    id: image
+    attributes:
+      label: Image tag
+      description: VPC or daemon mode only
+      placeholder: ghcr.io/animark-org/runner:no-ffmpeg
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: Node 22.17, Ubuntu 24.04, Docker 28
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Command to reproduce
+      description: The exact command and a minimal diagram
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Expected and actual result
+    validations:
+      required: true

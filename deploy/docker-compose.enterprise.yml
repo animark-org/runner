@@ -1,0 +1,44 @@
+# AniMark runner — isolated enterprise deployment. See VPC_DEPLOYMENT.md.
+#
+#   export ANIMARK_RUNNER_TOKEN="$(openssl rand -hex 32)"
+#   docker compose -f docker-compose.enterprise.yml up -d
+#
+# The container only listens on the host's loopback; the TLS reverse proxy on the same host
+# (Caddyfile.example / nginx.enterprise.conf.example) is the only way in.
+name: animark-runner
+
+services:
+  animark-runner:
+    image: ${ANIMARK_RUNNER_IMAGE:-ghcr.io/animark-org/runner:latest}
+    restart: unless-stopped
+    user: "1000:1000" # the `node` user of the base image
+    ports:
+      - "127.0.0.1:8787:8787"
+    environment:
+      ANIMARK_RUNNER_TOKEN: ${ANIMARK_RUNNER_TOKEN:?set ANIMARK_RUNNER_TOKEN (openssl rand -hex 32)}
+      # empty on purpose: a Studio link carries the whole diagram source in its URL
+      ANIMARK_STUDIO_URL: ""
+      ANIMARK_RUNNER_CONCURRENCY: "2"
+      ANIMARK_RUNNER_MAX_QUEUE: "32"
+    mem_limit: 1g
+    memswap_limit: 1g
+    cpus: 2
+    pids_limit: 256
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
