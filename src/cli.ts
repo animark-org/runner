@@ -11,7 +11,7 @@ import { renderCommand, watchCommand, type Log } from "./render";
 import { SYNC_VIEWS } from "./sync";
 import { syncCommand } from "./sync-command";
 
-export const VERSION = "1.0.0";
+export const VERSION = "1.0.1";
 
 export const USAGE = `animark ${VERSION}
 

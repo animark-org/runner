@@ -200,8 +200,8 @@ describe("commercial errors", () => {
 });
 
 describe("package", () => {
-  it("has the 1.0.0 release metadata", () => {
-    expect(pkg).toMatchObject({ name: "@animark-org/runner", version: "1.0.0", homepage: "https://www.animark.org", bin: { animark: "dist/cli.js" } });
+  it("has the 1.0.1 release metadata", () => {
+    expect(pkg).toMatchObject({ name: "@animark-org/runner", version: "1.0.1", homepage: "https://www.animark.org", bin: { animark: "dist/cli.js" } });
     expect(pkg.repository.url).toContain("animark-org/runner");
     expect(pkg.files).not.toEqual(expect.arrayContaining(["src", "scripts", "tests"]));
     expect(pkg.scripts["sync-catalog"]).toContain("sync-catalog.mjs");
@@ -210,8 +210,8 @@ describe("package", () => {
     expect(pkg.engines.node).toBe(">=22.17");
   });
 
-  it("documents 1.0.0 and the current endpoint", () => {
-    expect(readFileSync(path.join(root, "CHANGELOG.md"), "utf8")).toContain("## 1.0.0");
+  it("documents 1.0.1 and the current endpoint", () => {
+    expect(readFileSync(path.join(root, "CHANGELOG.md"), "utf8")).toContain("## 1.0.1");
     const readme = readFileSync(path.join(root, "README.md"), "utf8");
     expect(readme).toContain("https://www.animark.org/api/mcp");
     expect(readme).toContain("ANIMARK_API_KEY");
