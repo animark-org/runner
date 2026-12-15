@@ -1,4 +1,5 @@
 // Backend selection and the wire protocol. Parsing, linting and rendering all happen on the backend.
+import { CODE_MESSAGE, commercialCode, refusal } from "./commercial";
 import { CliError } from "./errors";
 
 export const DEFAULT_LOCAL_URL = "http://127.0.0.1:8787";
@@ -23,6 +24,7 @@ export interface Env {
   ANIMARK_RUNNER_URL?: string;
   ANIMARK_RUNNER_TOKEN?: string;
   ANIMARK_API_KEY?: string;
+  ANIMARK_ALLOW_INSECURE_HTTP?: string;
   [key: string]: string | undefined;
 }
 
@@ -46,10 +48,14 @@ export interface ClientDeps {
 }
 
 const PROBE_TIMEOUT_MS = 1500;
-const REQUEST_TIMEOUT_MS = 180_000;
+/** the cloud answers within a minute; local GIF / MP4 exports may take longer */
+export const CLOUD_TIMEOUT_MS = 60_000;
+export const LOCAL_TIMEOUT_MS = 180_000;
 const MAX_ATTEMPTS = 4;
 const MAX_WAIT_MS = 65_000;
 export const START_HINT = "Start a local runner with `animark daemon start`, or set ANIMARK_API_KEY to allow the AniMark cloud.";
+
+const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
 export function localBaseUrl(env: Env): string {
   const raw = env.ANIMARK_RUNNER_URL?.trim() || DEFAULT_LOCAL_URL;
@@ -60,6 +66,11 @@ export function localBaseUrl(env: Env): string {
     throw new CliError(`ANIMARK_RUNNER_URL is not a valid URL: ${raw}`);
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") throw new CliError("ANIMARK_RUNNER_URL must use http or https");
+  if (url.username || url.password) throw new CliError("ANIMARK_RUNNER_URL must not contain credentials; use ANIMARK_RUNNER_TOKEN");
+  // the token travels in a header: clear text is accepted on loopback, or when the operator opts in
+  if (url.protocol === "http:" && !LOOPBACK.has(url.hostname) && env.ANIMARK_ALLOW_INSECURE_HTTP !== "1") {
+    throw new CliError(`ANIMARK_RUNNER_URL uses plain http to ${url.hostname}. Use https, or set ANIMARK_ALLOW_INSECURE_HTTP=1 for a trusted network.`);
+  }
   return url.toString().replace(/\/+$/, "").replace(/\/api\/mcp$/, "");
 }
 
@@ -122,9 +133,13 @@ export class RunnerClient {
             ...(this.backend.token ? { Authorization: `Bearer ${this.backend.token}` } : {}),
           },
           body,
-          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+          signal: AbortSignal.timeout(this.backend.kind === "cloud" ? CLOUD_TIMEOUT_MS : LOCAL_TIMEOUT_MS),
         });
       } catch (e) {
+        if (e instanceof Error && e.name === "TimeoutError") {
+          const seconds = (this.backend.kind === "cloud" ? CLOUD_TIMEOUT_MS : LOCAL_TIMEOUT_MS) / 1000;
+          throw new CliError(`${url} did not answer within ${seconds}s. Try again, or render a smaller diagram.`);
+        }
         throw new CliError(`Cannot reach ${url} (${e instanceof Error ? e.message : String(e)})`);
       }
       if ((res.status === 429 || res.status === 503) && attempt < MAX_ATTEMPTS) {
@@ -133,9 +148,9 @@ export class RunnerClient {
         await this.deps.sleep(Math.min(MAX_WAIT_MS, seconds > 0 ? seconds * 1000 : 1000 * 2 ** (attempt - 1)));
         continue;
       }
-      if (res.status === 401 || res.status === 403) {
-        const variable = this.backend.kind === "local" ? "ANIMARK_RUNNER_TOKEN" : "ANIMARK_API_KEY";
-        throw new CliError(`The backend rejected the request (HTTP ${res.status}). Check ${variable}.`);
+      if ([401, 402, 403, 429].includes(res.status)) {
+        const message = refusal(res.status, await res.clone().text().catch(() => ""), this.backend.kind);
+        if (message) throw new CliError(message);
       }
       return res;
     }
@@ -165,6 +180,8 @@ export class RunnerClient {
       result?: ToolResult;
       error?: { message?: string };
     };
+    const code = commercialCode(JSON.stringify(reply.error ?? reply.result?.structuredContent?.error ?? ""));
+    if (code && this.backend.kind === "cloud") throw new CliError(CODE_MESSAGE[code]);
     if (reply.error) throw new CliError(`The backend reported: ${reply.error.message ?? "unknown error"}`);
     if (!reply.result?.structuredContent || reply.result.isError) throw new CliError("The backend could not process the diagram");
     return reply.result;

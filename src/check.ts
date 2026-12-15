@@ -2,6 +2,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { Issue, RunnerClient } from "./client";
+import { pinNotice } from "./catalog";
 import { CliError } from "./errors";
 import { expandInputs } from "./files";
 import type { Log } from "./render";
@@ -37,6 +38,9 @@ export async function checkCommand(client: RunnerClient, command: CheckCommand, 
   const reports: FileReport[] = [];
   for (const file of files) {
     const dsl = await readFile(file.path, "utf8");
+    // advisory only: on stderr, never counted by --fail-on, so `--json` output stays a single document
+    const notice = pinNotice(dsl);
+    if (notice) log.err(`${path.relative(command.cwd, file.path)}: notice: ${notice}`);
     let issues = await client.validate(dsl);
     // linting a diagram that does not parse would report it as clean
     if (command.kind === "lint" && !issues.some((i) => i.severity === "error")) issues = [...issues, ...(await client.lint(dsl))];

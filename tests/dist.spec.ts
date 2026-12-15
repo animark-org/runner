@@ -36,7 +36,7 @@ describe("dist/cli.js", () => {
   it("has no source import that leaves the package", () => {
     for (const file of readdirSync(path.join(pkg, "src"))) {
       const imports = [...readFileSync(path.join(pkg, "src", file), "utf8").matchAll(/(?:from\s+|import\()\s*["']([^"']+)["']/g)].map((m) => m[1]);
-      expect(imports.filter((i) => !i.startsWith("node:") && !/^\.\/[\w-]+$/.test(i)), file).toEqual([]);
+      expect(imports.filter((i) => !i.startsWith("node:") && !/^\.\/[\w.-]+$/.test(i)), file).toEqual([]);
     }
   });
 });

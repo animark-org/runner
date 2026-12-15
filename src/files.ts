@@ -1,5 +1,5 @@
 // Turns CLI arguments (files, directories, glob patterns) into a list of diagram files.
-import { glob, readdir, stat } from "node:fs/promises";
+import { glob, readdir, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { CliError } from "./errors";
 
@@ -32,6 +32,14 @@ async function walk(dir: string): Promise<string[]> {
   return found;
 }
 
+/** True when `file` really lives below `base`, after resolving symlinks */
+async function contained(base: string, file: string): Promise<boolean> {
+  const [realBase, realFile] = await Promise.all([realpath(base), realpath(file)]).catch(() => [] as string[]);
+  if (realBase === undefined || realFile === undefined) return false;
+  const relative = path.relative(realBase, realFile);
+  return relative !== "" && relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+}
+
 /** The leading part of a pattern that has no wildcards */
 export function patternBase(pattern: string): string {
   const parts = pattern.split(/[\\/]/);
@@ -50,13 +58,14 @@ export async function expandInputs(inputs: string[], cwd: string): Promise<Expan
       files.set(full, { path: full, base: path.dirname(full) });
     } else if (info?.isDirectory()) {
       batch = true;
-      for (const file of await walk(full)) files.set(file, { path: file, base: full });
+      // a symlink named *.amk must not make the CLI read (and upload) a file elsewhere
+      for (const file of await walk(full)) if (await contained(full, file)) files.set(file, { path: file, base: full });
     } else if (isPattern(input)) {
       batch = true;
       const base = path.resolve(cwd, patternBase(input));
       for await (const match of glob(input, { cwd, exclude: (name) => SKIPPED_DIRS.has(path.basename(String(name))) })) {
         const file = path.resolve(cwd, match);
-        if (isDiagram(file) && (await stat(file)).isFile()) files.set(file, { path: file, base });
+        if (isDiagram(file) && (await stat(file)).isFile() && (await contained(base, file))) files.set(file, { path: file, base });
       }
     } else {
       throw new CliError(`No such file or directory: ${input}`);

@@ -107,6 +107,17 @@ The cloud is rate limited; the client waits and retries.
 | `ANIMARK_RUNNER_URL` | Local runner, default `http://127.0.0.1:8787` |
 | `ANIMARK_RUNNER_TOKEN` | Bearer token of the local runner (only ever sent to it) |
 | `ANIMARK_API_KEY` | Cloud credential (only ever sent to the cloud) |
+| `ANIMARK_ALLOW_INSECURE_HTTP` | Set to `1` to accept plain `http://` for a non-loopback `ANIMARK_RUNNER_URL` (default: https only) |
+
+Credentials (`amk_...` keys, `Bearer ...` headers and the configured token values) are replaced by `***` in
+everything the CLI prints. Files are processed one at a time, and 429 / 503 answers are retried with the
+server's `Retry-After`. Cloud requests time out after 60 s.
+
+| Cloud answer | What the CLI tells you |
+| --- | --- |
+| 401 / 403 | check `ANIMARK_API_KEY` |
+| 402, `FREE_PROJECT_LIMIT_REACHED`, `TEAM_SUBSCRIPTION_REQUIRED` | upgrade at <https://www.animark.org/pricing> |
+| 429 after retries | wait, or render fewer files at once |
 
 ### Commands
 
@@ -131,7 +142,11 @@ animark lint docs/ --fail-on warning
 ```
 
 `lint` validates first, then checks for architecture anti-patterns. `--fail-on error|warning|none`
-(default `error`). Exit codes: `0` passed, `1` the gate failed, `2` usage or backend error.
+(default `error`). Exit codes: `0` passed, `1` the gate failed, `2` usage, configuration or backend error.
+
+`--json` (same as `--format json`) prints one JSON document to stdout and nothing else; progress and
+warnings go to stderr, so `animark lint docs/ --json | jq .` is safe in CI. `@pin` only positions nodes in 16
+of the 40 diagram types; in the others the CLI prints a `notice:` on stderr. It never changes the exit code.
 
 Lefthook:
 
@@ -203,6 +218,8 @@ Cursor (`.cursor/mcp.json`):
 ```bash
 npm ci
 npm run typecheck && npm test && npm run build
+npm run sync-catalog    # regenerate src/catalog.generated.ts from ../animark-web (ANIMARK_WEB_DIR overrides)
+npm run check-catalog   # exit 1 when it is out of date
 ```
 
 Pushing a `v*` tag that matches the version in `package.json` publishes to npm and creates a GitHub release.

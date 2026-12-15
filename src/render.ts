@@ -5,6 +5,7 @@ import path from "node:path";
 import { FORMATS, type Format, type RunnerClient, type Theme } from "./client";
 import { CliError } from "./errors";
 import { expandInputs, type InputFile } from "./files";
+import { inside } from "./sync";
 
 export interface RenderCommand {
   inputs: string[];
@@ -21,6 +22,8 @@ export interface Log {
 }
 
 interface Plan {
+  /** set when `-o` is a directory: every output must stay below it */
+  root?: string;
   format: Format;
   target: (file: InputFile) => string;
 }
@@ -35,6 +38,7 @@ async function plan(command: RenderCommand, batch: boolean): Promise<Plan> {
   const renamed = (file: string) => `${file.slice(0, file.length - path.extname(file).length)}.${format}`;
   return {
     format,
+    root: toDirectory ? output : undefined,
     target: (file) => {
       if (output === undefined) return renamed(file.path);
       if (!toDirectory) return output;
@@ -56,8 +60,8 @@ function checkTargets(files: InputFile[], target: Plan["target"]): void {
 }
 
 /** @param seen last successfully rendered source per file: watchers also report events that changed nothing */
-async function renderFile(client: RunnerClient, command: RenderCommand, { format, target }: Plan, file: InputFile, log: Log, seen?: Map<string, string>): Promise<void> {
-  const out = target(file);
+async function renderFile(client: RunnerClient, command: RenderCommand, { format, target, root }: Plan, file: InputFile, log: Log, seen?: Map<string, string>): Promise<void> {
+  const out = root === undefined ? target(file) : await inside(root, target(file));
   const dsl = await readFile(file.path, "utf8");
   if (seen?.get(file.path) === dsl) return;
   const data = await client.render(dsl, { format, theme: command.theme, scale: command.scale });

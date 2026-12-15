@@ -56,17 +56,21 @@ export async function readExisting(file: string): Promise<string | undefined> {
   }
 }
 
-/** Resolves `target` and refuses anything, including through symlinks, that is not below `root` */
-export async function inside(root: string, target: string): Promise<string> {
-  const realRoot = await realpath(path.resolve(root));
-  let existing = path.resolve(realRoot, target);
+/** Resolves a path through its closest existing ancestor, so symlinks decide where it really is */
+async function resolveReal(target: string): Promise<string> {
+  let existing = path.resolve(target);
   const rest: string[] = [];
-  // the closest ancestor that exists decides where the path really is
   while (!(await lstat(existing).catch(() => null))) {
     rest.unshift(path.basename(existing));
     existing = path.dirname(existing);
   }
-  const full = path.join(await realpath(existing).catch(() => path.parse(existing).root), ...rest);
+  return path.join(await realpath(existing).catch(() => path.parse(existing).root), ...rest);
+}
+
+/** Resolves `target` and refuses anything, including through symlinks, that is not below `root` (which may not exist yet) */
+export async function inside(root: string, target: string): Promise<string> {
+  const realRoot = await resolveReal(root);
+  const full = await resolveReal(path.resolve(realRoot, target));
   const relative = path.relative(realRoot, full);
   if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) throw new CliError(`${target} is outside ${root}`);
   return full;

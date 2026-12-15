@@ -5,7 +5,7 @@
   "keywords": ["animark", "cli", "diagram", "architecture", "lint", "ci", "mermaid", "vpc"],
   "license": "MIT",
   "author": "Animark",
-  "homepage": "https://github.com/animark-org/runner#readme",
+  "homepage": "https://www.animark.org",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/animark-org/runner.git"
@@ -26,6 +26,8 @@
   "scripts": {
     "build": "node build.mjs",
     "typecheck": "tsc --noEmit",
+    "sync-catalog": "node scripts/sync-catalog.mjs --write",
+    "check-catalog": "node scripts/sync-catalog.mjs --check",
     "test": "vitest run",
     "prepublishOnly": "npm run typecheck && npm test && npm run build"
   },

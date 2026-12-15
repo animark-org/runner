@@ -5,6 +5,7 @@ import { checkCommand, FAIL_ON, REPORT_FORMATS } from "./check";
 import { BACKEND_MODES, FORMATS, resolveBackend, RunnerClient, type BackendMode, type Env } from "./client";
 import { DAEMON_ACTIONS, daemonCommand, DEFAULT_IMAGE, type Docker } from "./daemon";
 import { CliError } from "./errors";
+import { redact } from "./redact";
 import { runBridge, withCodebaseSync } from "./mcp-bridge";
 import { renderCommand, watchCommand, type Log } from "./render";
 import { SYNC_VIEWS } from "./sync";
@@ -16,8 +17,8 @@ export const USAGE = `animark ${VERSION}
 
 Usage:
   animark render <file|dir|glob>... [-o <file|dir>] [--format svg|png|gif|mp4] [--theme light|dark] [--scale 2] [--watch]
-  animark validate <file|dir|glob>... [--fail-on error|warning|none] [--format text|json]
-  animark lint <file|dir|glob>...     [--fail-on error|warning|none] [--format text|json]
+  animark validate <file|dir|glob>... [--fail-on error|warning|none] [--format text|json | --json]
+  animark lint <file|dir|glob>...     [--fail-on error|warning|none] [--format text|json | --json]
   animark sync [dir] -o <file.animark> [--view architecture|c4|er|flowchart] [--prune] [--dry-run]
                                       [--direction TB|LR] [--theme light|dark]
   animark daemon <start|stop|status|logs> [--port 8787] [--image <ref>] [--follow]
@@ -31,7 +32,11 @@ Environment:
   ANIMARK_RUNNER_TOKEN  bearer token of the local runner
   ANIMARK_API_KEY       cloud credential; allows \`auto\` to fall back to www.animark.org
 
-Exit codes: 0 ok, 1 a diagram failed, 2 usage or backend error`;
+  ANIMARK_ALLOW_INSECURE_HTTP=1  accept plain http to a non-loopback ANIMARK_RUNNER_URL
+
+Output: results go to stdout (with --json: one JSON document and nothing else);
+progress, warnings and errors go to stderr.
+Exit codes: 0 ok, 1 a diagram failed, 2 usage, configuration or backend error`;
 
 export interface CliDeps {
   env: Env;
@@ -62,6 +67,7 @@ function parse(argv: string[]) {
         port: { type: "string" },
         image: { type: "string" },
         follow: { type: "boolean", short: "f" },
+        json: { type: "boolean" },
         view: { type: "string" },
         prune: { type: "boolean" },
         "dry-run": { type: "boolean" },
@@ -97,8 +103,13 @@ async function dispatch(argv: string[], deps: CliDeps): Promise<number> {
   }
   const [command, ...inputs] = positionals;
   if (values.help || command === undefined || command === "help") {
+    // a bare `animark` is a usage error: it must not pollute stdout
+    if (command === undefined && !values.help) {
+      deps.log.err(USAGE);
+      return 2;
+    }
     deps.log.out(USAGE);
-    return command === undefined && !values.help ? 2 : 0;
+    return 0;
   }
   const mode: BackendMode = oneOf("--backend", values.backend, BACKEND_MODES) ?? "auto";
   const connect = async () => new RunnerClient(await resolveBackend(mode, deps.env, deps, deps.log.err), deps);
@@ -123,12 +134,13 @@ async function dispatch(argv: string[], deps: CliDeps): Promise<number> {
     case "validate":
     case "lint": {
       needInputs();
+      if (values.json && values.format !== undefined && values.format !== "json") throw new CliError("--json conflicts with --format");
       const options = {
         kind: command,
         inputs,
         cwd: deps.cwd,
         failOn: oneOf("--fail-on", values["fail-on"], FAIL_ON) ?? "error",
-        format: oneOf("--format", values.format, REPORT_FORMATS) ?? "text",
+        format: values.json ? "json" : (oneOf("--format", values.format, REPORT_FORMATS) ?? "text"),
       } as const;
       return checkCommand(await connect(), options, deps.log);
     }
@@ -167,7 +179,8 @@ async function dispatch(argv: string[], deps: CliDeps): Promise<number> {
           return await (await client).forward(message);
         } catch (e) {
           client = undefined;
-          throw e;
+          // the message goes to the MCP client's transcript
+          throw new Error(redact(e instanceof Error ? e.message : String(e), secrets(deps.env)));
         }
       };
       const root = path.resolve(deps.cwd, values.workspace ?? ".");
@@ -179,7 +192,12 @@ async function dispatch(argv: string[], deps: CliDeps): Promise<number> {
   }
 }
 
-export async function run(argv: string[], deps: CliDeps): Promise<number> {
+const secrets = (env: Env) => [env.ANIMARK_API_KEY, env.ANIMARK_RUNNER_TOKEN];
+
+export async function run(argv: string[], raw: CliDeps): Promise<number> {
+  // nothing printed may carry a credential: CI logs outlive the job
+  const mask = (line: string) => redact(line, secrets(raw.env));
+  const deps: CliDeps = { ...raw, log: { out: (line) => raw.log.out(mask(line)), err: (line) => raw.log.err(mask(line)) } };
   try {
     return await dispatch(argv, deps);
   } catch (e) {

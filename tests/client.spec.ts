@@ -35,7 +35,7 @@ describe("backend selection", () => {
   });
 
   it("honours ANIMARK_RUNNER_URL, with or without /api/mcp", async () => {
-    await expect(resolveBackend("local", { ANIMARK_RUNNER_URL: "http://runner.lan:9000/api/mcp" }, up)).resolves.toMatchObject({ baseUrl: "http://runner.lan:9000" });
+    await expect(resolveBackend("local", { ANIMARK_RUNNER_URL: "https://runner.lan:9000/api/mcp" }, up)).resolves.toMatchObject({ baseUrl: "https://runner.lan:9000" });
   });
 
   it("waits out 429 / 503 and reports 401", async () => {
