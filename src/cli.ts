@@ -2,7 +2,7 @@
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { checkCommand, FAIL_ON, REPORT_FORMATS } from "./check";
-import { BACKEND_MODES, FORMATS, resolveBackend, RunnerClient, type BackendMode, type Env } from "./client";
+import { BACKEND_MODES, COLOR_MODES, FORMATS, RENDER_THEMES, resolveBackend, RunnerClient, type BackendMode, type Env } from "./client";
 import { DAEMON_ACTIONS, daemonCommand, DEFAULT_IMAGE, type Docker } from "./daemon";
 import { CliError } from "./errors";
 import { redact } from "./redact";
@@ -16,7 +16,7 @@ export const VERSION = "1.0.1";
 export const USAGE = `animark ${VERSION}
 
 Usage:
-  animark render <file|dir|glob>... [-o <file|dir>] [--format svg|png|gif|mp4] [--theme light|dark] [--scale 2] [--watch]
+  animark render <file|dir|glob>... [-o <file|dir>] [--format svg|png|gif|mp4] [--theme paper|paper-dark|light|dark] [--color-mode semantic|literal] [--scale 2] [--watch]
   animark validate <file|dir|glob>... [--fail-on error|warning|none] [--format text|json | --json]
   animark lint <file|dir|glob>...     [--fail-on error|warning|none] [--format text|json | --json]
   animark sync [dir] -o <file.animark> [--view architecture|c4|er|flowchart] [--prune] [--dry-run]
@@ -60,6 +60,7 @@ function parse(argv: string[]) {
         output: { type: "string", short: "o" },
         format: { type: "string" },
         theme: { type: "string" },
+        "color-mode": { type: "string" },
         scale: { type: "string" },
         watch: { type: "boolean", short: "w" },
         backend: { type: "string" },
@@ -125,7 +126,8 @@ async function dispatch(argv: string[], deps: CliDeps): Promise<number> {
         cwd: deps.cwd,
         output: values.output,
         format: oneOf("--format", values.format, FORMATS),
-        theme: oneOf("--theme", values.theme, ["light", "dark"] as const),
+        theme: oneOf("--theme", values.theme, RENDER_THEMES),
+        colorMode: oneOf("--color-mode", values["color-mode"], COLOR_MODES),
         scale: numberIn("--scale", values.scale, 0.5, 4) ?? 2,
       };
       const client = await connect();
