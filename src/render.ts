@@ -2,7 +2,7 @@
 import { watch } from "node:fs";
 import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { FORMATS, type Format, type RunnerClient, type RenderTheme, type ColorMode } from "./client";
+import { FORMATS, type Format, type RunnerClient, type RenderTheme, type ColorMode, type RenderLocale } from "./client";
 import { CliError } from "./errors";
 import { expandInputs, type InputFile } from "./files";
 import { inside } from "./sync";
@@ -14,6 +14,7 @@ export interface RenderCommand {
   format?: Format;
   theme?: RenderTheme;
   colorMode?: ColorMode;
+  locale?: RenderLocale;
   scale: number;
 }
 
@@ -65,7 +66,7 @@ async function renderFile(client: RunnerClient, command: RenderCommand, { format
   const out = root === undefined ? target(file) : await inside(root, target(file));
   const dsl = await readFile(file.path, "utf8");
   if (seen?.get(file.path) === dsl) return;
-  const data = await client.render(dsl, { format, theme: command.theme, colorMode: command.colorMode, scale: command.scale });
+  const data = await client.render(dsl, { format, theme: command.theme, colorMode: command.colorMode, locale: command.locale, scale: command.scale });
   await mkdir(path.dirname(out), { recursive: true });
   // previewers watching the output must never see half a file
   const partial = `${out}.${process.pid}.tmp`;

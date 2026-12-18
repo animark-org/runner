@@ -14,6 +14,8 @@ export type Theme = "light" | "dark";
 /** Diagram themes the render service accepts: paper = light, paper-dark = dark (a `theme` line in the DSL still wins) */
 export const RENDER_THEMES = ["paper", "paper-dark", "light", "dark"] as const;
 export type RenderTheme = (typeof RENDER_THEMES)[number];
+export const RENDER_LOCALES = ["en", "zh-CN"] as const;
+export type RenderLocale = (typeof RENDER_LOCALES)[number];
 export const COLOR_MODES = ["semantic", "literal"] as const;
 export type ColorMode = (typeof COLOR_MODES)[number];
 
@@ -45,6 +47,7 @@ export interface RenderOptions {
   format: Format;
   theme?: RenderTheme;
   colorMode?: ColorMode;
+  locale?: RenderLocale;
   scale?: number;
 }
 
@@ -216,17 +219,17 @@ export class RunnerClient {
     return this.backend.kind === "local" ? this.renderLocal(dsl, options) : this.renderCloud(dsl, options);
   }
 
-  private async renderLocal(dsl: string, { format, theme, colorMode, scale }: RenderOptions): Promise<Buffer> {
-    const res = await this.post(`${this.backend.baseUrl}/render`, JSON.stringify({ dsl, format, theme, colorMode, scale }));
+  private async renderLocal(dsl: string, { format, theme, colorMode, locale, scale }: RenderOptions): Promise<Buffer> {
+    const res = await this.post(`${this.backend.baseUrl}/render`, JSON.stringify({ dsl, format, theme, colorMode, locale, scale }));
     if (res.ok) return Buffer.from(await res.arrayBuffer());
     const data = (await res.json().catch(() => ({}))) as { error?: string; errors?: unknown };
     const details = toIssues(data.errors, "error").map((i) => `\n  ${i.line ? `line ${i.line}: ` : ""}${i.message}`);
     throw new CliError(`${data.error ?? `HTTP ${res.status}`}${details.join("")}`, res.status === 422 ? 1 : 2);
   }
 
-  private async renderCloud(dsl: string, { format, theme, colorMode }: RenderOptions): Promise<Buffer> {
+  private async renderCloud(dsl: string, { format, theme, colorMode, locale }: RenderOptions): Promise<Buffer> {
     if (format !== "svg" && format !== "png") throw new CliError(`${format} export needs a local runner (animark daemon start)`);
-    const { structuredContent: data = {}, content = [] } = await this.callTool("render_diagram", { dsl, ...(theme ? { theme } : {}), ...(colorMode ? { colorMode } : {}) });
+    const { structuredContent: data = {}, content = [] } = await this.callTool("render_diagram", { dsl, ...(theme ? { theme } : {}), ...(colorMode ? { colorMode } : {}), ...(locale ? { locale } : {}) });
     if (data.valid !== true || typeof data.svg !== "string") {
       const details = toIssues(data.errors, "error").map((i) => `\n  ${i.line ? `line ${i.line}: ` : ""}${i.message}`);
       throw new CliError(`The diagram could not be rendered${details.join("")}`, 1);

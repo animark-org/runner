@@ -2,7 +2,7 @@
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { checkCommand, FAIL_ON, REPORT_FORMATS } from "./check";
-import { BACKEND_MODES, COLOR_MODES, FORMATS, RENDER_THEMES, resolveBackend, RunnerClient, type BackendMode, type Env } from "./client";
+import { BACKEND_MODES, COLOR_MODES, FORMATS, RENDER_LOCALES, RENDER_THEMES, resolveBackend, RunnerClient, type BackendMode, type Env } from "./client";
 import { DAEMON_ACTIONS, daemonCommand, DEFAULT_IMAGE, type Docker } from "./daemon";
 import { CliError } from "./errors";
 import { redact } from "./redact";
@@ -11,12 +11,12 @@ import { renderCommand, watchCommand, type Log } from "./render";
 import { SYNC_VIEWS } from "./sync";
 import { syncCommand } from "./sync-command";
 
-export const VERSION = "1.0.1";
+export const VERSION = "1.1.0";
 
 export const USAGE = `animark ${VERSION}
 
 Usage:
-  animark render <file|dir|glob>... [-o <file|dir>] [--format svg|png|gif|mp4] [--theme paper|paper-dark|light|dark] [--color-mode semantic|literal] [--scale 2] [--watch]
+  animark render <file|dir|glob>... [-o <file|dir>] [--format svg|png|gif|mp4] [--theme paper|paper-dark|light|dark] [--color-mode semantic|literal] [--locale en|zh-CN] [--scale 2] [--watch]
   animark validate <file|dir|glob>... [--fail-on error|warning|none] [--format text|json | --json]
   animark lint <file|dir|glob>...     [--fail-on error|warning|none] [--format text|json | --json]
   animark sync [dir] -o <file.animark> [--view architecture|c4|er|flowchart] [--prune] [--dry-run]
@@ -61,6 +61,7 @@ function parse(argv: string[]) {
         format: { type: "string" },
         theme: { type: "string" },
         "color-mode": { type: "string" },
+        locale: { type: "string" },
         scale: { type: "string" },
         watch: { type: "boolean", short: "w" },
         backend: { type: "string" },
@@ -128,6 +129,7 @@ async function dispatch(argv: string[], deps: CliDeps): Promise<number> {
         format: oneOf("--format", values.format, FORMATS),
         theme: oneOf("--theme", values.theme, RENDER_THEMES),
         colorMode: oneOf("--color-mode", values["color-mode"], COLOR_MODES),
+        locale: oneOf("--locale", values.locale, RENDER_LOCALES),
         scale: numberIn("--scale", values.scale, 0.5, 4) ?? 2,
       };
       const client = await connect();

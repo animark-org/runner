@@ -201,7 +201,7 @@ describe("commercial errors", () => {
 
 describe("package", () => {
   it("has the 1.0.1 release metadata", () => {
-    expect(pkg).toMatchObject({ name: "@animark-org/runner", version: "1.0.1", homepage: "https://www.animark.org", bin: { animark: "dist/cli.js" } });
+    expect(pkg).toMatchObject({ name: "@animark-org/runner", version: "1.1.0", homepage: "https://www.animark.org", bin: { animark: "dist/cli.js" } });
     expect(pkg.repository.url).toContain("animark-org/runner");
     expect(pkg.files).not.toEqual(expect.arrayContaining(["src", "scripts", "tests"]));
     expect(pkg.scripts["sync-catalog"]).toContain("sync-catalog.mjs");

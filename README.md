@@ -133,7 +133,7 @@ animark render docs/ --watch                        # re-render on save
 ```
 
 Directories and patterns pick up `.animark` and `.amk` files, skipping `node_modules`. Quote patterns.
-`--theme` takes `paper` (default, same as `light`), `paper-dark` (same as `dark`), `light` or `dark`; a `theme` declared in the diagram wins. `--color-mode semantic` (default) maps colour names onto the Paper palette, `literal` keeps them as written. Static formats (svg / png) match the Studio export: status rings, danger edges and edge-label chips, no particles.
+`--theme` takes `paper` (default, same as `light`), `paper-dark` (same as `dark`), `light` or `dark`; a `theme` declared in the diagram wins. `--locale en|zh-CN` (default `en`) sets the language of the text a diagram draws by itself (legends, counts, card labels); text from the DSL is never translated. `--color-mode semantic` (default) maps colour names onto the Paper palette, `literal` keeps them as written. Static formats (svg / png) match the Studio export: status rings, danger edges and edge-label chips, no particles.
 
 #### validate / lint
 

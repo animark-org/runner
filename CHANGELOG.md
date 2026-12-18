@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 - 2026-12-18
 
-- `animark render --theme` also accepts `paper` / `paper-dark`; new `--color-mode semantic|literal`, forwarded to the render service (`theme`, `colorMode`). Needs an animark-web runner / MCP service from batch 8e or later; older services ignore `colorMode` and reject `paper` themes
+Requires an animark-web server from batch 8e or later (a local runner image or the Animark cloud): older services ignore `colorMode` and `locale` and reject the `paper` / `paper-dark` theme names. `light` / `dark` keep working everywhere.
+
+- `animark render --theme` also accepts `paper` / `paper-dark`; new `--color-mode semantic|literal` and `--locale en|zh-CN` (default `en`), forwarded to the render service
 
 ## 1.0.1
 

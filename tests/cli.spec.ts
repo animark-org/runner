@@ -22,6 +22,7 @@ describe("arguments", () => {
     [["render", "a.amk", "--scale", "9"], "--scale must be a number"],
     [["render", "a.amk", "--theme", "blue"], "--theme must be one of"],
     [["render", "a.amk", "--color-mode", "neon"], "--color-mode must be one of"],
+    [["render", "a.amk", "--locale", "fr"], "--locale must be one of"],
     [["lint", "a.amk", "--fail-on", "info"], "--fail-on must be one of"],
     [["lint", "a.amk", "--backend", "remote"], "--backend must be one of"],
     [["daemon", "restart"], "daemon must be one of"],
