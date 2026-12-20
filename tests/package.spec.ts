@@ -33,3 +33,33 @@ describe("deploy templates", () => {
     expect(text).not.toMatch(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}/);
   });
 });
+
+describe("image tag and timeout chain", () => {
+  const PINNED = "ghcr.io/animark-org/runner:1.2.0";
+
+  it("daemon defaults to the pinned image without ffmpeg, never a moving tag", () => {
+    expect(DEFAULT_IMAGE).toBe(PINNED);
+    expect(DEFAULT_IMAGE).not.toMatch(/:(latest|no-ffmpeg)$/);
+  });
+
+  it("compose defaults to the same pinned image and can still be overridden", () => {
+    const compose = read("deploy/docker-compose.enterprise.yml");
+    expect(compose).toContain(`image: \${ANIMARK_RUNNER_IMAGE:-${DEFAULT_IMAGE}}`);
+  });
+
+  it("compose writes the runner timeout out explicitly", () => {
+    const compose = read("deploy/docker-compose.enterprise.yml");
+    expect(compose).toMatch(/ANIMARK_RUNNER_RENDER_TIMEOUT_MS: \$\{ANIMARK_RUNNER_RENDER_TIMEOUT_MS:-600000\}/);
+  });
+
+  it("the nginx example reads for longer than the runner's 600s limit", () => {
+    const nginx = read("deploy/nginx.enterprise.conf.example");
+    expect(nginx).toMatch(/^\s*proxy_read_timeout 660s;/m);
+    expect(nginx).toMatch(/^\s*proxy_send_timeout 660s;/m);
+  });
+
+  it("the Caddy example waits for longer than the runner's 600s limit", () => {
+    const caddy = read("deploy/Caddyfile.example");
+    expect(caddy).toMatch(/^\s*response_header_timeout 660s$/m);
+  });
+});

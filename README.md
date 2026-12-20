@@ -5,6 +5,9 @@
 Render, validate and lint [AniMark](https://www.animark.org) diagrams from the command line, and deploy the
 AniMark runner inside your own VPC.
 
+Two things share this name: the **Animark CLI** is the npm package `@animark-org/runner`, and the **runner image** is the
+container `ghcr.io/animark-org/runner`. The CLI talks to a runner; this repository ships the CLI and the runner's deployment templates.
+
 This package is a thin client: parsing and rendering happen in a backend. Pick one of two modes.
 
 | | SaaS cloud | Enterprise VPC |
@@ -49,8 +52,12 @@ claude mcp add animark -- animark mcp --backend cloud
 
 | Image | Contents |
 | --- | --- |
-| `ghcr.io/animark-org/runner:latest` | includes Debian's ffmpeg (a GPL build) for MP4 export |
-| `ghcr.io/animark-org/runner:no-ffmpeg` | no GPL codecs; SVG, PNG and GIF only |
+| `ghcr.io/animark-org/runner:1.2.0` | **default.** Pinned version, no GPL codecs; SVG, PNG and GIF only |
+| `ghcr.io/animark-org/runner:1.2.0-ffmpeg` | pinned version with Debian's ffmpeg (a GPL build); adds MP4 export |
+| `ghcr.io/animark-org/runner:no-ffmpeg`, `:latest` | moving aliases (no ffmpeg / with ffmpeg); not used by any default, avoid them in production |
+
+Version tags are immutable. To upgrade, change the tag on purpose. `animark daemon` and the Compose file both default to `:1.2.0`;
+after starting, `curl /health` must report the same version as the tag.
 
 **1. Start the runner** on the host inside your VPC:
 
@@ -58,7 +65,7 @@ claude mcp add animark -- animark mcp --backend cloud
 git clone https://github.com/animark-org/runner.git && cd runner
 
 export ANIMARK_RUNNER_TOKEN="$(openssl rand -hex 32)"                # keep it in your secret manager
-export ANIMARK_RUNNER_IMAGE=ghcr.io/animark-org/runner:no-ffmpeg     # omit for :latest
+# export ANIMARK_RUNNER_IMAGE=ghcr.io/animark-org/runner:1.2.0-ffmpeg  # only if you need MP4; the default is :1.2.0
 
 docker compose -f deploy/docker-compose.enterprise.yml pull
 docker compose -f deploy/docker-compose.enterprise.yml up -d
@@ -228,7 +235,7 @@ once the code no longer has them; nodes you added by hand stay.
 #### daemon
 
 ```bash
-animark daemon start [--port 8787] [--image ghcr.io/animark-org/runner:latest]
+animark daemon start [--port 8787] [--image ghcr.io/animark-org/runner:1.2.0]   # :1.2.0-ffmpeg for MP4
 animark daemon status
 animark daemon logs --follow
 animark daemon stop
