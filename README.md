@@ -111,7 +111,39 @@ The cloud is rate limited; the client waits and retries.
 
 Credentials (`amk_...` keys, `Bearer ...` headers and the configured token values) are replaced by `***` in
 everything the CLI prints. Files are processed one at a time, and 429 / 503 answers are retried with the
-server's `Retry-After`. Cloud requests time out after 60 s.
+server's `Retry-After`.
+
+#### Timeouts
+
+`--timeout <seconds>` (1–3600) sets how long one request may take. Defaults: **180 s** for a local runner,
+**700 s** for a local GIF / MP4 export, **60 s** for the cloud. The cloud cap is fixed: `--timeout` can lower
+it, never raise it.
+
+Three timeouts sit on the way from the command to the renderer, and each must be longer than the one inside it,
+or the outer one cuts the request off first (the runner keeps rendering after a client leaves):
+
+| Layer | Setting | Needs |
+| --- | --- | --- |
+| runner render limit (GIF / MP4 only; SVG / PNG have none) | estimated from the frame count, at most 600 s; fixed with `ANIMARK_RUNNER_RENDER_TIMEOUT_MS` (1000–600000) on the runner | — |
+| reverse proxy read timeout | `proxy_read_timeout` (nginx), `response_header_timeout` (Caddy) | at least 60 s above the runner limit: **660 s** covers the maximum |
+| this CLI | `--timeout` | at least 30 s above the proxy: the **700 s** default covers 660 s |
+
+If you pin the runner limit to *T* seconds, set the proxy to at least *T* + 60 and `--timeout` to at least *T* + 90.
+Time spent waiting in the runner's queue counts for the proxy and the CLI, not for the runner limit.
+
+#### Versions
+
+The CLI reads the `version` of a local runner from `/health`. When you use an option an older runner would
+silently ignore (`--theme`, `--color-mode`, `--locale` need animark-runner 1.1.0), it says so once on stderr
+before rendering. A runner that reports no version, or `dev`, is not judged. `animark --version` prints the CLI
+version, then the backend it can reach:
+
+```
+1.1.0
+backend: animark-runner 1.1.0 at http://127.0.0.1:8787 (MCP 2.1.0)
+```
+
+or `backend: not connected`; the exit code is `0` either way.
 
 | Cloud answer | What the CLI tells you |
 | --- | --- |
@@ -133,21 +165,30 @@ animark render docs/ --watch                        # re-render on save
 ```
 
 Directories and patterns pick up `.animark` and `.amk` files, skipping `node_modules`. Quote patterns.
-`--theme` takes `paper` (default, same as `light`), `paper-dark` (same as `dark`), `light` or `dark`; a `theme` declared in the diagram wins. `--locale en|zh-CN` (default `en`) sets the language of the text a diagram draws by itself (legends, counts, card labels); text from the DSL is never translated. `--color-mode semantic` (default) maps colour names onto the Paper palette, `literal` keeps them as written. Static formats (svg / png) match the Studio export: status rings, danger edges and edge-label chips, no particles.
+`--theme` takes `paper` (default, same as `light`), `paper-dark` (same as `dark`), `light` or `dark`; a `theme` declared in the diagram wins. `--locale en|zh-CN|zh-TW|zh-HK|ja` sets the language of the text a diagram draws by itself (legends, counts, card labels) and the CJK glyph set; text from the DSL is never translated. Without it the locale comes from `LC_ALL`, then `LANG`: anything starting with `zh` is `zh-CN`, everything else `en`. The cloud renders `en` and `zh-CN` only. A local runner older than 1.1.0 that rejects the parameter is asked again without it, once, with one notice. `--timeout <seconds>`: see Timeouts. `--color-mode semantic` (default) maps colour names onto the Paper palette, `literal` keeps them as written. Static formats (svg / png) match the Studio export: status rings, danger edges and edge-label chips, no particles.
 
 #### validate / lint
 
 ```bash
 animark validate "docs/**/*.amk" --format json
 animark lint docs/ --fail-on warning
+animark lint docs/ --style --fail-on warning   # also run the visual-spec style rules
 ```
 
 `lint` validates first, then checks for architecture anti-patterns. `--fail-on error|warning|none`
 (default `error`). Exit codes: `0` passed, `1` the gate failed, `2` usage, configuration or backend error.
 
+`lint --style` asks the backend to run the style rules too (`max-particle-edges`, `no-literal-color`,
+`unsupported-semantic`, …) on documents that parse. Each finding keeps the severity the rule gives it (`error`,
+`warning` or `info`), so `--fail-on` covers them: `error` fails on errors, `warning` on errors and warnings, `info`
+never fails. Text output ends a finding with `(fix: …)`; `--json` keeps `fix` and `docs` and adds `infos`. A backend without MCP 2.1.0 (an older runner image) cannot run them: the CLI
+stops with exit code `2` and says what to do: update the runner image, or use `--backend cloud`. It never
+reports "no findings" for rules that did not run. Without `--style`, `lint` behaves as before.
+
 `--json` (same as `--format json`) prints one JSON document to stdout and nothing else; progress and
-warnings go to stderr, so `animark lint docs/ --json | jq .` is safe in CI. `@pin` only positions nodes in 16
-of the 40 diagram types; in the others the CLI prints a `notice:` on stderr. It never changes the exit code.
+warnings go to stderr, so `animark lint docs/ --json | jq .` is safe in CI. `@pin` only positions nodes in some
+diagram types; in the others the CLI prints a `notice:` on stderr. It never changes the exit code. The list of
+types comes from the backend (`list_diagram_types`, MCP 2.1.0) and falls back to the list built into the CLI.
 
 Lefthook:
 

@@ -2,6 +2,7 @@
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { checkCommand, FAIL_ON, REPORT_FORMATS } from "./check";
+import { inferLocale, MIN_RUNNER_RENDER_OPTIONS } from "./compat";
 import { BACKEND_MODES, COLOR_MODES, FORMATS, RENDER_LOCALES, RENDER_THEMES, resolveBackend, RunnerClient, type BackendMode, type Env } from "./client";
 import { DAEMON_ACTIONS, daemonCommand, DEFAULT_IMAGE, type Docker } from "./daemon";
 import { CliError } from "./errors";
@@ -16,9 +17,10 @@ export const VERSION = "1.1.0";
 export const USAGE = `animark ${VERSION}
 
 Usage:
-  animark render <file|dir|glob>... [-o <file|dir>] [--format svg|png|gif|mp4] [--theme paper|paper-dark|light|dark] [--color-mode semantic|literal] [--locale en|zh-CN] [--scale 2] [--watch]
+  animark render <file|dir|glob>... [-o <file|dir>] [--format svg|png|gif|mp4] [--theme paper|paper-dark|light|dark] [--color-mode semantic|literal] [--locale en|zh-CN|zh-TW|zh-HK|ja]
+                                      [--scale 2] [--timeout <seconds>] [--watch]
   animark validate <file|dir|glob>... [--fail-on error|warning|none] [--format text|json | --json]
-  animark lint <file|dir|glob>...     [--fail-on error|warning|none] [--format text|json | --json]
+  animark lint <file|dir|glob>...     [--fail-on error|warning|none] [--format text|json | --json] [--style]
   animark sync [dir] -o <file.animark> [--view architecture|c4|er|flowchart] [--prune] [--dry-run]
                                       [--direction TB|LR] [--theme light|dark]
   animark daemon <start|stop|status|logs> [--port 8787] [--image <ref>] [--follow]
@@ -26,6 +28,9 @@ Usage:
 
 Options:
   --backend auto|local|cloud   default: auto
+  --timeout <seconds>          per request; default 180 (local), 700 for local gif / mp4; the cloud is capped at 60
+  --locale                     language of text a diagram draws itself; default from LC_ALL / LANG (zh* -> zh-CN, else en)
+  --style                      (lint) also run the visual-spec style rules; needs a backend with MCP 2.1.0 or newer
 
 Environment:
   ANIMARK_RUNNER_URL    local runner (default http://127.0.0.1:8787)
@@ -62,6 +67,8 @@ function parse(argv: string[]) {
         theme: { type: "string" },
         "color-mode": { type: "string" },
         locale: { type: "string" },
+        timeout: { type: "string" },
+        style: { type: "boolean" },
         scale: { type: "string" },
         watch: { type: "boolean", short: "w" },
         backend: { type: "string" },
@@ -99,8 +106,12 @@ function numberIn(flag: string, value: string | undefined, min: number, max: num
 
 async function dispatch(argv: string[], deps: CliDeps): Promise<number> {
   const { values, positionals } = parse(argv);
+  const timeoutSeconds = numberIn("--timeout", values.timeout, 1, 3600);
+  const mode: BackendMode = oneOf("--backend", values.backend, BACKEND_MODES) ?? "auto";
+  const connect = async () => new RunnerClient(await resolveBackend(mode, deps.env, deps, deps.log.err), { ...deps, notify: deps.log.err }, { timeoutSeconds });
   if (values.version) {
     deps.log.out(VERSION);
+    deps.log.out(await backendLine(connect));
     return 0;
   }
   const [command, ...inputs] = positionals;
@@ -113,8 +124,7 @@ async function dispatch(argv: string[], deps: CliDeps): Promise<number> {
     deps.log.out(USAGE);
     return 0;
   }
-  const mode: BackendMode = oneOf("--backend", values.backend, BACKEND_MODES) ?? "auto";
-  const connect = async () => new RunnerClient(await resolveBackend(mode, deps.env, deps, deps.log.err), deps);
+  if (values.style && command !== "lint") throw new CliError("--style belongs to `animark lint`");
   const needInputs = () => {
     if (inputs.length === 0) throw new CliError(`animark ${command} needs a file, directory or pattern`);
   };
@@ -129,10 +139,14 @@ async function dispatch(argv: string[], deps: CliDeps): Promise<number> {
         format: oneOf("--format", values.format, FORMATS),
         theme: oneOf("--theme", values.theme, RENDER_THEMES),
         colorMode: oneOf("--color-mode", values["color-mode"], COLOR_MODES),
-        locale: oneOf("--locale", values.locale, RENDER_LOCALES),
+        // always sent: the diagram's own text (legends, counts) is drawn in the language of the shell unless told otherwise
+        locale: oneOf("--locale", values.locale, RENDER_LOCALES) ?? inferLocale(deps.env),
         scale: numberIn("--scale", values.scale, 0.5, 4) ?? 2,
       };
       const client = await connect();
+      // only what the user asked for: an inferred locale is not worth a notice
+      const asked = [values.theme && "--theme", values["color-mode"] && "--color-mode", values.locale && "--locale"].filter(Boolean);
+      if (asked.length > 0) client.warnIfOlder(MIN_RUNNER_RENDER_OPTIONS, asked.join(", "));
       return values.watch ? watchCommand(client, options, deps.log, deps.signal()) : renderCommand(client, options, deps.log);
     }
     case "validate":
@@ -145,6 +159,7 @@ async function dispatch(argv: string[], deps: CliDeps): Promise<number> {
         cwd: deps.cwd,
         failOn: oneOf("--fail-on", values["fail-on"], FAIL_ON) ?? "error",
         format: values.json ? "json" : (oneOf("--format", values.format, REPORT_FORMATS) ?? "text"),
+        style: values.style ?? false,
       } as const;
       return checkCommand(await connect(), options, deps.log);
     }
@@ -194,6 +209,22 @@ async function dispatch(argv: string[], deps: CliDeps): Promise<number> {
     default:
       throw new CliError(`Unknown command: ${command}\n\n${USAGE}`);
   }
+}
+
+/** second line of `animark --version`; never fails, a missing backend is information too */
+async function backendLine(connect: () => Promise<RunnerClient>): Promise<string> {
+  let client: RunnerClient;
+  try {
+    client = await connect();
+  } catch {
+    return "backend: not connected";
+  }
+  const mcp = await client.mcpVersion();
+  const detail = mcp ? ` (MCP ${mcp})` : "";
+  const { backend } = client;
+  return backend.kind === "local"
+    ? `backend: animark-runner ${backend.health?.version ?? "unknown version"} at ${backend.baseUrl}${detail}`
+    : `backend: AniMark cloud at ${backend.baseUrl}${detail}`;
 }
 
 const secrets = (env: Env) => [env.ANIMARK_API_KEY, env.ANIMARK_RUNNER_TOKEN];

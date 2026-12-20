@@ -24,6 +24,8 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm pack --dry-run
+      # the bundled diagram catalog must match what the live service reports (exit 3 = could not decide: rerun)
+      - run: npm run check-catalog-live
       - run: npm publish --provenance --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

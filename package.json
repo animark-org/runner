@@ -28,6 +28,7 @@
     "typecheck": "tsc --noEmit",
     "sync-catalog": "node scripts/sync-catalog.mjs --write",
     "check-catalog": "node scripts/sync-catalog.mjs --check",
+    "check-catalog-live": "node scripts/check-catalog-live.mjs",
     "test": "vitest run",
     "prepublishOnly": "npm run typecheck && npm test && npm run build"
   },

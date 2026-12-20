@@ -1,0 +1,29 @@
+# redesign/batch-15b-cli
+
+User-visible: yes (CLI options and output). Not pushed, no PR opened, no tag, no `npm publish`. Version stays 1.1.0; the changes are under `Unreleased` in `CHANGELOG.md`.
+
+Follows `docs/ALIGN_AUDIT.md` (batch 15a). Precondition met: animark-web PR #34 (`chore/mcp-diagram-capabilities`, MCP 2.1.0) is merged; branch cut from the local `main` (which is ahead of `origin/main` by `--theme` and 1.1.0, see the audit).
+
+## What changed
+
+1. **`animark lint --style`.** `validate_dsl` is called with `style: true`. Findings keep the severity the rule gives (`error` / `warning` / `info`; the old code forced every warning to `warning`), so `--fail-on` covers them; `info` never fails. Text: `(fix: …)` appended. `--json`: `fix` and `docs` kept, `infos` added. A style finding of severity `error` does not stop `lint_architecture`; a parse error still does.
+   - Support is **asked of the backend** (`tools/list`, `validate_dsl.inputSchema.properties.style`), not inferred from a version number: an old backend drops the unknown field and answers "no warnings", which would read as a pass, and the runner image still reports `1.1.0` before and after MCP 2.1.0 (audit 1.3).
+   - Old backend: error, exit code 2, stdout empty. The message names MCP 2.1.0 or newer as the requirement and how to proceed (update the runner image and restart it, or `--backend cloud`). Nothing is validated, so a skipped rule set can never read as a pass. Without `--style` behaviour is unchanged (decision "batch 15, settled after 15a", item 2).
+   - `--style` outside `lint` is a usage error (exit 2).
+2. **`--locale`.** `en|zh-CN|zh-TW|zh-HK|ja` (audit 3.1). Always sent; if not given, inferred from `LC_ALL`, then `LANG` (`zh*` → `zh-CN`, else `en`; so `zh_TW` also becomes `zh-CN`, as specified). A local runner that answers 400 mentioning `locale` is retried once without it, the rest of the run skips it, one notice. The cloud's `render_diagram` only takes `en` / `zh-CN` (audit 3.1): another value is a usage error instead of a server rejection.
+3. **`--timeout <seconds>`** (1–3600). Local default 180 s; local GIF / MP4 700 s (audit 5.1: runner ≤ 600 s, proxy +60, CLI +30); cloud capped at 60 s whatever is asked. The timeout error explains the three layers and how to raise each (local), or says the cloud cap is fixed. Applies to every request of the run, not only render.
+4. **Version compatibility.** `/health` is kept on the backend (`version`, `formats`, `diagramTypes`; all optional). Using `--theme` / `--color-mode` / `--locale` against a local runner known to be < 1.1.0 prints one notice before the render. Unknown / `dev` / missing versions and the cloud are not judged and print nothing (audit 5.2 would also print a "cannot confirm" line; skipped as noise). `animark --version`: first line is still the bare CLI version (scripts reading it keep working), second line `backend: …` with the runner's `/health` version and the MCP `serverInfo.version`, or `backend: not connected`; exit 0 either way.
+5. **Diagram catalog.** The `@pin` notice uses `list_diagram_types` (pin/edge facts, MCP 2.1.0) and falls back to `catalog.generated.ts` when the call fails or the backend is 2.0.0 (no capability data). Asked at most once per run, and only if a file contains `@pin`. `check-catalog` is unchanged.
+   - **New `npm run check-catalog-live`** (`scripts/check-catalog-live.mjs`): compares `catalog.generated.ts` with the live `list_diagram_types` of `https://www.animark.org/api/mcp` (anonymous, public; override with an argument or `ANIMARK_CATALOG_MCP_URL`). It shares the generator with `sync-catalog` (`scripts/catalog-lib.mjs`), so the comparison is byte-for-byte. Exit 0 same, 1 differs, 3 cannot decide (unreachable, or a backend without capability data).
+   - **Why it runs before a release (`release.yml`), not on every CI run.** The two sources the brief suggested do not work: the npm package does not ship the manifest, and animark-web is a private repository, so GitHub raw needs a token that this repo's CI does not have (and should not). The live service is the only manifest-free source, but it follows what is deployed, not animark-web `main`: a PR that lands right after a manifest change would fail CI until the deploy catches up, and a network blip would fail unrelated PRs. Before a publish both problems are acceptable (rerun). Run on 2026-12-20 against production: matches, 40 types.
+6. **Tests and docs.** `tests/align15b.spec.ts` (+ extended `tests/helpers.ts` mock backend) covers each item, including old-runner fallbacks (`--style` without support, a runner that rejects `locale`, MCP 2.0.0 catalog, a failing `list_diagram_types`, no / `dev` version) and the script via a local HTTP server. `tests/dist.spec.ts` updated for the two-line `--version`. README (command reference, timeouts, versions) and CHANGELOG updated.
+
+## Not done / open
+
+- The version at which a runner image gains `style` is unknown: animark-web's `runner-server` is still `1.1.0` with MCP 2.1.0 only in source (audit 1.3), so the error says "MCP 2.1.0 or newer" rather than a runner version. Once the image is rebuilt and versioned, the notice and `MIN_MCP_CAPABILITIES` in `src/compat.ts` can name it.
+- SSE progress / idle timeout, `fps` / `grid` / `intro` / `flowMs`, `mp4`-vs-`/health.formats` pre-check, and the `deploy/` proxy-timeout templates (150 s → 660 s) are in the audit but not in this batch's brief.
+- Inferring `zh-CN` from `LANG` changes output for people whose shell is Chinese and who passed no `--locale` (card labels and legends now render in Chinese). Intended by the brief; worth a line in release notes.
+
+## Verification
+
+`tsc --noEmit`, `vitest run` (all files), `npm run build`, `npm pack --dry-run`: all passed on this branch (124 tests in 7 files; `check-catalog` against animark-web `4d63b09b` in sync; `check-catalog-live` against production matches).
