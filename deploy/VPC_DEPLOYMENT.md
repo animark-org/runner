@@ -51,7 +51,8 @@ iptables -I DOCKER-USER -s "$SUBNET" -m conntrack --ctstate NEW -j DROP
 | --- | --- |
 | `1.2.0` | **默认**。固定版本、不可变；不含 GPL 编解码器。SVG / PNG / GIF 可用，MP4 返回 501 |
 | `1.2.0-ffmpeg` | 固定版本、不可变；包含 Debian 的 `ffmpeg`（GPL 构建），额外支持 MP4 |
-| `no-ffmpeg`、`latest` | 浮动别名（分别指向无 / 有 ffmpeg 的最新构建）。模板与 CLI 的默认值都不使用它们，生产环境不要使用 |
+| `latest`、`no-ffmpeg` | 浮动别名，指向最新的**不含** ffmpeg 的构建。模板与 CLI 的默认值都不使用，生产环境不要使用 |
+| `ffmpeg` | 浮动别名，指向最新的**含** ffmpeg 的构建。生产环境不要使用 |
 
 升级时有意识地修改标签，不要依赖浮动标签。
 

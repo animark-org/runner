@@ -54,7 +54,8 @@ claude mcp add animark -- animark mcp --backend cloud
 | --- | --- |
 | `ghcr.io/animark-org/runner:1.2.0` | **default.** Pinned version, no GPL codecs; SVG, PNG and GIF only |
 | `ghcr.io/animark-org/runner:1.2.0-ffmpeg` | pinned version with Debian's ffmpeg (a GPL build); adds MP4 export |
-| `ghcr.io/animark-org/runner:no-ffmpeg`, `:latest` | moving aliases (no ffmpeg / with ffmpeg); not used by any default, avoid them in production |
+| `ghcr.io/animark-org/runner:latest`, `:no-ffmpeg` | moving aliases to the newest build **without** ffmpeg; not used by any default, avoid them in production |
+| `ghcr.io/animark-org/runner:ffmpeg` | moving alias to the newest build **with** ffmpeg; avoid it in production |
 
 Version tags are immutable. To upgrade, change the tag on purpose. `animark daemon` and the Compose file both default to `:1.2.0`;
 after starting, `curl /health` must report the same version as the tag.
