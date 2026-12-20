@@ -128,11 +128,12 @@ animark render diagram.amk                          # -> diagram.svg next to the
 animark render diagram.amk -o out.png --scale 2     # format follows the extension
 animark render docs/ -o build/diagrams --format gif # keeps the directory structure
 animark render "docs/**/*.animark" --theme dark
+animark render diagram.amk --theme paper-dark --color-mode literal   # keep the DSL colours as written
 animark render docs/ --watch                        # re-render on save
 ```
 
 Directories and patterns pick up `.animark` and `.amk` files, skipping `node_modules`. Quote patterns.
-A `theme` declared in the diagram wins over `--theme`.
+`--theme` takes `paper` (default, same as `light`), `paper-dark` (same as `dark`), `light` or `dark`; a `theme` declared in the diagram wins. `--locale en|zh-CN` (default `en`) sets the language of the text a diagram draws by itself (legends, counts, card labels); text from the DSL is never translated. `--color-mode semantic` (default) maps colour names onto the Paper palette, `literal` keeps them as written. Static formats (svg / png) match the Studio export: status rings, danger edges and edge-label chips, no particles.
 
 #### validate / lint
 

@@ -15,7 +15,7 @@ beforeAll(() => {
 describe("dist/cli.js", () => {
   it("is an executable single file", () => {
     expect(bundle.startsWith("#!/usr/bin/env node\n")).toBe(true);
-    expect(execFileSync(process.execPath, [path.join(pkg, "dist/cli.js"), "--version"]).toString()).toBe("1.0.1\n");
+    expect(execFileSync(process.execPath, [path.join(pkg, "dist/cli.js"), "--version"]).toString()).toBe("1.1.0\n");
   });
 
   it("requires only node built-ins", () => {
