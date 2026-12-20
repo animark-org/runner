@@ -326,3 +326,4 @@ gh api -H 'Accept: application/vnd.github+json' /orgs/animark-org/packages/conta
 4. CLI 缺 `--style`、`locale` 的三个新值、`fps` / `grid` / `intro` / `flowMs`、SSE 进度（3.1、3.2）。
 5. 内部文档把不存在的 `animark lint --style` 当成现成命令（4.2 第 3 项）。
 6. `runner` 仓库本地 `main` 领先 `origin/main` 两个提交，npm 仍是 1.0.1（只是状态，由你决定何时推送与发版）。
+7. **GIF / MP4 改用 SSE 进度和空闲超时**（15b 之后的待办）：目前 CLI 对本地 GIF / MP4 用 700 秒总超时（5.1 的三层关系）。改为对 gif / mp4 发送 `Accept: text/event-stream`、每收到 `progress` 事件就重置空闲超时后，代理和 CLI 超时就不必再跟着 runner 时限调。等 runner-server 1.2.0 发版之后做。

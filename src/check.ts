@@ -42,8 +42,13 @@ export async function checkCommand(client: RunnerClient, command: CheckCommand, 
   let style = false;
   if (command.style) {
     style = await client.supportsStyle();
+    // an old backend would drop the field and report no findings: that must not look like a pass
     if (!style) {
-      client.notifyOnce("style", `animark: --style needs a backend with MCP ${MIN_MCP_CAPABILITIES} or newer (a runner image built from it, or the cloud); this one does not run style rules, so only the usual checks were made`);
+      throw new CliError(
+        `--style needs a backend with MCP ${MIN_MCP_CAPABILITIES} or newer, and this one (${client.backend.mcpUrl}) does not run style rules.\n` +
+          `Update the runner: pull a newer image and restart it (\`animark daemon stop\`, then \`animark daemon start --image <newer image>\`), or use \`--backend cloud\` (sends the diagram to www.animark.org).\n` +
+          "Without --style, lint works as before.",
+      );
     }
   }
 
@@ -69,7 +74,7 @@ export async function checkCommand(client: RunnerClient, command: CheckCommand, 
   if (command.format === "json") {
     log.out(
       JSON.stringify(
-        { passed: code === 0, errors: count("error"), warnings: count("warning"), infos: count("info"), ...(command.style ? { style } : {}), files: reports },
+        { passed: code === 0, errors: count("error"), warnings: count("warning"), infos: count("info"), files: reports },
         null,
         2,
       ),

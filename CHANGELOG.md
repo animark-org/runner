@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- `animark lint --style`: runs the visual-spec style rules through `validate_dsl` (`style: true`). Findings keep their own severity (`error` / `warning` / `info`), `--fail-on` applies to them, text output adds `(fix: …)`, `--json` keeps `fix` / `docs` and adds `infos` and `style`. A backend without style support (MCP < 2.1.0) gets one notice and the usual checks; the exit code is unchanged
+- `animark lint --style`: runs the visual-spec style rules through `validate_dsl` (`style: true`). Findings keep their own severity (`error` / `warning` / `info`), `--fail-on` applies to them, text output adds `(fix: …)`, `--json` keeps `fix` / `docs` and adds `infos`. A backend without style support (MCP < 2.1.0) is an error (exit 2) that names the minimum version and how to upgrade the runner or use `--backend cloud`; without `--style` nothing changes
 - `--locale` accepts `en|zh-CN|zh-TW|zh-HK|ja` (the render service's list; the cloud takes `en` and `zh-CN`). Without it the locale is inferred from `LC_ALL` / `LANG` (`zh*` → `zh-CN`, else `en`) and always sent. A runner that rejects the parameter is retried once without it, with one notice
 - `--timeout <seconds>`; local default 180 s, local GIF / MP4 700 s (was 180 s for everything), cloud capped at 60 s. Timeout errors explain how the runner limit, the proxy timeout and the CLI timeout relate and how to raise each
 - Version compatibility: `/health` version is kept; options an older runner would ignore (`--theme`, `--color-mode`, `--locale`) are announced once before use. `animark --version` also prints the connected backend (second line)

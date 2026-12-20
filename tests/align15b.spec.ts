@@ -46,7 +46,7 @@ describe("lint --style", () => {
     const r = await cli(["lint", "a.animark", "--style", "--json", "--fail-on", "none"], { "a.animark": DSL }, { styleWarnings });
     expect(r.code).toBe(0);
     const report = JSON.parse(r.out[0]);
-    expect(report).toMatchObject({ passed: true, errors: 1, warnings: 1, infos: 1, style: true });
+    expect(report).toMatchObject({ passed: true, errors: 1, warnings: 1, infos: 1 });
     expect(report.files[0].issues).toEqual([
       { severity: "warning", code: "no-literal-color", line: 3, column: 1, message: "literal colour", fix: "use a semantic colour", docs: "https://www.animark.org/docs/style" },
       { severity: "info", code: "prefer-short-labels", line: 2, message: "long label" },
@@ -77,21 +77,21 @@ describe("lint --style", () => {
     expect(r.out.at(-1)).toBe("1 file(s): 0 error(s), 0 warning(s)");
   });
 
-  it("an old backend: one notice naming the minimum version, plain checks only, exit code unchanged", async () => {
-    const files = { "a.animark": DSL, "b.animark": DSL };
-    const old = await cli(["lint", ".", "--style", "--json"], files, { style: false, styleWarnings });
-    expect(old.err.filter((l) => l.includes("--style"))).toHaveLength(1);
-    expect(old.err.join("\n")).toContain("MCP 2.1.0");
-    expect(old.calls.every((c) => !JSON.stringify(c.body).includes('"style":true'))).toBe(true);
-    expect(JSON.parse(old.out[0])).toMatchObject({ passed: true, style: false, errors: 0 });
-    const plain = await cli(["lint", ".", "--json"], files, { style: false });
-    expect(old.code).toBe(plain.code);
-  });
-
-  it("the old-backend notice stays off stdout in text mode", async () => {
-    const r = await cli(["lint", "a.animark", "--style"], { "a.animark": DSL }, { style: false });
-    expect(r.out.join("\n")).not.toContain("needs a backend");
-    expect(r.err.some((l) => l.includes("needs a backend with MCP 2.1.0"))).toBe(true);
+  it("an old backend: a clear error with the way out, exit 2, nothing validated; without --style nothing changes", async () => {
+    const files = { "a.animark": DSL };
+    for (const extra of [[], ["--json"]]) {
+      const old = await cli(["lint", "a.animark", "--style", ...extra], files, { style: false, styleWarnings });
+      expect(old.code).toBe(2);
+      const message = old.err.join("\n");
+      expect(message).toContain("MCP 2.1.0 or newer");
+      expect(message).toContain("--backend cloud");
+      expect(message).toContain("animark daemon start --image");
+      expect(old.out).toEqual([]);
+      expect(toolNames(old.calls)).toEqual(["tools/list"]);
+    }
+    const plain = await cli(["lint", "a.animark", "--json"], files, { style: false });
+    expect(plain.code).toBe(0);
+    expect(plain.err).toEqual([]);
   });
 
   it("is refused outside lint", async () => {

@@ -181,10 +181,9 @@ animark lint docs/ --style --fail-on warning   # also run the visual-spec style 
 `lint --style` asks the backend to run the style rules too (`max-particle-edges`, `no-literal-color`,
 `unsupported-semantic`, …) on documents that parse. Each finding keeps the severity the rule gives it (`error`,
 `warning` or `info`), so `--fail-on` covers them: `error` fails on errors, `warning` on errors and warnings, `info`
-never fails. Text output ends a finding with `(fix: …)`; `--json` keeps `fix` and `docs` and adds `infos` and
-`style` (whether the rules ran). A backend without MCP 2.1.0 (an older runner image) cannot run them: the CLI
-prints one notice on stderr, makes the usual checks, and the exit code is what it would be without `--style`.
-`style: false` in the JSON tells a CI job that the rules were skipped.
+never fails. Text output ends a finding with `(fix: …)`; `--json` keeps `fix` and `docs` and adds `infos`. A backend without MCP 2.1.0 (an older runner image) cannot run them: the CLI
+stops with exit code `2` and says what to do: update the runner image, or use `--backend cloud`. It never
+reports "no findings" for rules that did not run. Without `--style`, `lint` behaves as before.
 
 `--json` (same as `--format json`) prints one JSON document to stdout and nothing else; progress and
 warnings go to stderr, so `animark lint docs/ --json | jq .` is safe in CI. `@pin` only positions nodes in some
