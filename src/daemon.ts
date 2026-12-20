@@ -5,7 +5,7 @@ import { CliError } from "./errors";
 import type { Log } from "./render";
 
 export const CONTAINER_NAME = "animark-runner";
-export const DEFAULT_IMAGE = "ghcr.io/animark-org/runner:latest";
+export const DEFAULT_IMAGE = "ghcr.io/animark-org/runner:1.2.0";
 export const DEFAULT_PORT = 8787;
 export const DAEMON_ACTIONS = ["start", "stop", "status", "logs"] as const;
 export type DaemonAction = (typeof DAEMON_ACTIONS)[number];

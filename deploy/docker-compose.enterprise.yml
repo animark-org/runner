@@ -9,7 +9,8 @@ name: animark-runner
 
 services:
   animark-runner:
-    image: ${ANIMARK_RUNNER_IMAGE:-ghcr.io/animark-org/runner:latest}
+    # Pinned on purpose. :1.2.0 has no ffmpeg (SVG / PNG / GIF); set ANIMARK_RUNNER_IMAGE=ghcr.io/animark-org/runner:1.2.0-ffmpeg for MP4.
+    image: ${ANIMARK_RUNNER_IMAGE:-ghcr.io/animark-org/runner:1.2.0}
     restart: unless-stopped
     user: "1000:1000" # the `node` user of the base image
     ports:
@@ -20,6 +21,12 @@ services:
       ANIMARK_STUDIO_URL: ""
       ANIMARK_RUNNER_CONCURRENCY: "2"
       ANIMARK_RUNNER_MAX_QUEUE: "32"
+      # Timeout chain, innermost to outermost: this value L < proxy read timeout P < CLI timeout C.
+      #   L = this variable (ms, 1000-600000; GIF / MP4 only; queue time is not counted)
+      #   P >= L + 60 s: Caddy response_header_timeout / nginx proxy_read_timeout + proxy_send_timeout (templates: 660s)
+      #   C >= P + 30 s: animark --timeout (default 700 s for local gif / mp4)
+      # Changing L means changing all three. See VPC_DEPLOYMENT.md.
+      ANIMARK_RUNNER_RENDER_TIMEOUT_MS: ${ANIMARK_RUNNER_RENDER_TIMEOUT_MS:-600000}
     mem_limit: 1g
     memswap_limit: 1g
     cpus: 2

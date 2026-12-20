@@ -1,5 +1,7 @@
 # AniMark 企业隔离部署：ZDR 控制面 + VPC 隔离渲染面
 
+> 名称说明：**Animark CLI** 是 npm 包 `@animark-org/runner`（命令行客户端）；**runner 镜像**是容器 `ghcr.io/animark-org/runner`（本文部署的渲染服务）。两者同名但版本号各自独立。
+
 ## 架构
 
 ```
@@ -47,15 +49,19 @@ iptables -I DOCKER-USER -s "$SUBNET" -m conntrack --ctstate NEW -j DROP
 
 | 标签 | 说明 |
 | --- | --- |
-| `latest` | 包含 Debian 的 `ffmpeg`（GPL 构建），支持 SVG / PNG / GIF / MP4 |
-| `no-ffmpeg` | 不含 GPL 编解码器。SVG / PNG / GIF 可用，MP4 返回 501 |
+| `1.2.0` | **默认**。固定版本、不可变；不含 GPL 编解码器。SVG / PNG / GIF 可用，MP4 返回 501 |
+| `1.2.0-ffmpeg` | 固定版本、不可变；包含 Debian 的 `ffmpeg`（GPL 构建），额外支持 MP4 |
+| `latest`、`no-ffmpeg` | 浮动别名，指向最新的**不含** ffmpeg 的构建。模板与 CLI 的默认值都不使用，生产环境不要使用 |
+| `ffmpeg` | 浮动别名，指向最新的**含** ffmpeg 的构建。生产环境不要使用 |
+
+升级时有意识地修改标签，不要依赖浮动标签。
 
 `no-ffmpeg` 的基础镜像仍含 `bash`、`coreutils` 等 GPL 系统工具，分发前请做 SBOM 审计。
 
 搬运到离线环境：
 
 ```bash
-docker save ghcr.io/animark-org/runner:no-ffmpeg | gzip > animark-runner.tar.gz
+docker save ghcr.io/animark-org/runner:1.2.0 | gzip > animark-runner.tar.gz
 docker load < animark-runner.tar.gz
 ```
 
@@ -63,7 +69,8 @@ docker load < animark-runner.tar.gz
 
 ```bash
 export ANIMARK_RUNNER_TOKEN="$(openssl rand -hex 32)"          # 存入密钥管理系统
-export ANIMARK_RUNNER_IMAGE=ghcr.io/animark-org/runner:no-ffmpeg
+# 默认镜像即 :1.2.0（无 ffmpeg）；需要导出 MP4 时才改成 :1.2.0-ffmpeg
+# export ANIMARK_RUNNER_IMAGE=ghcr.io/animark-org/runner:1.2.0-ffmpeg
 docker compose -f docker-compose.enterprise.yml up -d
 ```
 
@@ -80,8 +87,12 @@ docker compose -f docker-compose.enterprise.yml up -d
 ```bash
 BASE=https://animark-runner.corp.example.com
 
-# 1. 健康检查（免鉴权）；no-ffmpeg 镜像的 formats 不含 mp4
+# 1. 健康检查（免鉴权）；无 ffmpeg 镜像的 formats 不含 mp4
 curl -fsS "$BASE/health"
+
+# 1b. /health 返回的 version 必须与镜像标签一致（标签 1.2.0 或 1.2.0-ffmpeg → version 为 1.2.0）
+docker compose -f docker-compose.enterprise.yml config --images        # 在 runner 主机上看实际使用的标签
+curl -fsS "$BASE/health" | grep -o '"version":"[^"]*"'
 
 # 2. 未带 token 必须是 401
 curl -s -o /dev/null -w '%{http_code}\n' -X POST "$BASE/render" -d '{}'
@@ -115,6 +126,21 @@ curl -m 5 http://animark-runner.corp.example.com:8787/health
 docker compose -f docker-compose.enterprise.yml exec animark-runner \
   node -e "fetch('https://example.com',{signal:AbortSignal.timeout(5000)}).then(()=>console.log('OPEN'),()=>console.log('blocked'))"
 ```
+
+## 导出 MP4 需要更长超时时，三处一起改
+
+超时链路必须由内向外严格递增：**runner 时限 L < 代理读超时 P < CLI 超时 C**。runner 在渲染完成前不会发送任何字节，
+代理只能靠读超时判断存活；外层先断开时，runner 仍会继续渲染并占着并发槽。
+
+| 层 | 设置 | 默认 | 取值规则 |
+| --- | --- | --- | --- |
+| runner（L） | `docker-compose.enterprise.yml` 的 `ANIMARK_RUNNER_RENDER_TIMEOUT_MS`（毫秒，1000–600000，只作用于 GIF / MP4） | 600000 | 最大 600000，超出会静默回落成按帧估算 |
+| 代理（P） | nginx `proxy_read_timeout` 和 `proxy_send_timeout`；Caddy `response_header_timeout` | 660s | `P ≥ L + 60 s` |
+| CLI（C） | `animark --timeout <秒>` | gif / mp4 700 秒 | `C ≥ P + 30 s` |
+
+例：把 L 设为 300000（5 分钟）→ 代理 ≥ 360s → CLI `--timeout` ≥ 390。改完后重新执行
+`docker compose up -d`、`nginx -t && systemctl reload nginx`（或 `caddy reload`）。排队时间不计入 L，但计入 P 和 C；
+需要缩短最坏排队时间，可降低 `ANIMARK_RUNNER_MAX_QUEUE`。
 
 ## 控制面开通
 

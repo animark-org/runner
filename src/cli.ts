@@ -30,6 +30,8 @@ Options:
   --backend auto|local|cloud   default: auto
   --timeout <seconds>          per request; default 180 (local), 700 for local gif / mp4; the cloud is capped at 60
   --locale                     language of text a diagram draws itself; default from LC_ALL / LANG (zh* -> zh-CN, else en)
+  --image <ref>                (daemon) default ghcr.io/animark-org/runner:1.2.0, the pinned build without ffmpeg (SVG, PNG, GIF).
+                               For MP4 export use the ffmpeg build: --image ghcr.io/animark-org/runner:1.2.0-ffmpeg
   --style                      (lint) also run the visual-spec style rules; needs a backend with MCP 2.1.0 or newer
 
 Environment:

@@ -18,8 +18,9 @@ https://animark-runner.corp.example.com {
 		}
 		reverse_proxy 127.0.0.1:8787 {
 			transport http {
-				# GIF / MP4 renders may take up to ANIMARK_RUNNER_RENDER_TIMEOUT_MS
-				response_header_timeout 150s
+				# The runner sends nothing until a GIF / MP4 render is done. Keep this at least 60s above
+				# ANIMARK_RUNNER_RENDER_TIMEOUT_MS (600s by default), and below the CLI timeout (700s).
+				response_header_timeout 660s
 			}
 		}
 	}

@@ -24,9 +24,10 @@ server {
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-Proto https;
-        # GIF / MP4 renders may take up to ANIMARK_RUNNER_RENDER_TIMEOUT_MS
-        proxy_read_timeout 150s;
-        proxy_send_timeout 150s;
+        # The runner sends nothing until a GIF / MP4 render is done. Keep these at least 60s above
+        # ANIMARK_RUNNER_RENDER_TIMEOUT_MS (600s by default), and below the CLI timeout (700s).
+        proxy_read_timeout 660s;
+        proxy_send_timeout 660s;
     }
 
     location / {
