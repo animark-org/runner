@@ -226,7 +226,7 @@ async function backendLine(connect: () => Promise<RunnerClient>): Promise<string
   const { backend } = client;
   return backend.kind === "local"
     ? `backend: animark-runner ${backend.health?.version ?? "unknown version"} at ${backend.baseUrl}${detail}`
-    : `backend: AniMark cloud at ${backend.baseUrl}${detail}`;
+    : `backend: Animark cloud at ${backend.baseUrl}${detail}`;
 }
 
 const secrets = (env: Env) => [env.ANIMARK_API_KEY, env.ANIMARK_RUNNER_TOKEN];

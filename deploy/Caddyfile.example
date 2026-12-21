@@ -1,4 +1,4 @@
-# TLS reverse proxy for the AniMark runner (Caddy 2, installed on the runner host).
+# TLS reverse proxy for the Animark runner (Caddy 2, installed on the runner host).
 # Replace the host name and certificate paths, then: caddy validate --config Caddyfile && caddy reload
 {
 	# no ACME / OCSP traffic from inside the VPC

@@ -1,7 +1,7 @@
 {
   "name": "@animark-org/runner",
   "version": "1.1.0",
-  "description": "Render, validate and lint AniMark diagrams from the command line, against a local animark-runner container or the AniMark cloud",
+  "description": "Render, validate and lint Animark diagrams from the command line, against a local animark-runner container or the Animark cloud",
   "keywords": ["animark", "cli", "diagram", "architecture", "lint", "ci", "mermaid", "vpc"],
   "license": "MIT",
   "author": "Animark",

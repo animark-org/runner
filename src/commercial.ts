@@ -19,9 +19,9 @@ export function refusal(status: number, body: string, kind: "local" | "cloud"): 
   }
   const code = commercialCode(body);
   if (code) return `${CODE_MESSAGE[code]} (HTTP ${status})`;
-  if (status === 401) return "The AniMark cloud rejected the credential (HTTP 401). Check that ANIMARK_API_KEY is set and has not been revoked.";
-  if (status === 402) return `The AniMark cloud needs a paid plan for this request (HTTP 402). See ${PRICING_URL}.`;
-  if (status === 403) return `The AniMark cloud refused the request (HTTP 403). Check that ANIMARK_API_KEY belongs to an account with access, or see ${PRICING_URL}.`;
-  if (status === 429) return `The AniMark cloud is rate limiting this key (HTTP 429), even after retrying. Wait a minute, render fewer files at once, or see ${PRICING_URL} for higher limits.`;
+  if (status === 401) return "The Animark cloud rejected the credential (HTTP 401). Check that ANIMARK_API_KEY is set and has not been revoked.";
+  if (status === 402) return `The Animark cloud needs a paid plan for this request (HTTP 402). See ${PRICING_URL}.`;
+  if (status === 403) return `The Animark cloud refused the request (HTTP 403). Check that ANIMARK_API_KEY belongs to an account with access, or see ${PRICING_URL}.`;
+  if (status === 429) return `The Animark cloud is rate limiting this key (HTTP 429), even after retrying. Wait a minute, render fewer files at once, or see ${PRICING_URL} for higher limits.`;
   return undefined;
 }

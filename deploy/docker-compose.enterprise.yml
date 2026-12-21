@@ -1,4 +1,4 @@
-# AniMark runner — isolated enterprise deployment. See VPC_DEPLOYMENT.md.
+# Animark runner — isolated enterprise deployment. See VPC_DEPLOYMENT.md.
 #
 #   export ANIMARK_RUNNER_TOKEN="$(openssl rand -hex 32)"
 #   docker compose -f docker-compose.enterprise.yml up -d

@@ -1,4 +1,4 @@
-# AniMark 企业隔离部署：ZDR 控制面 + VPC 隔离渲染面
+# Animark 企业隔离部署：ZDR 控制面 + VPC 隔离渲染面
 
 > 名称说明：**Animark CLI** 是 npm 包 `@animark-org/runner`（命令行客户端）；**runner 镜像**是容器 `ghcr.io/animark-org/runner`（本文部署的渲染服务）。两者同名但版本号各自独立。
 
@@ -44,7 +44,7 @@ iptables -I DOCKER-USER -s "$SUBNET" -m conntrack --ctstate NEW -j DROP
 
 ## 镜像获取
 
-`ghcr.io/animark-org/runner` 通过私有 / 企业仓库分发，拉取前需向 AniMark 申请访问权限并执行
+`ghcr.io/animark-org/runner` 通过私有 / 企业仓库分发，拉取前需向 Animark 申请访问权限并执行
 `docker login ghcr.io`。渲染引擎为闭源软件，本仓库只包含 CLI 与部署模板。
 
 | 标签 | 说明 |
@@ -144,5 +144,5 @@ docker compose -f docker-compose.enterprise.yml exec animark-runner \
 
 ## 控制面开通
 
-企业套餐、席位与合同开通由 AniMark 完成。开通后，组织 Owner / Admin 在
+企业套餐、席位与合同开通由 Animark 完成。开通后，组织 Owner / Admin 在
 「设置 → 团队 → Security & AI Governance」中录入密钥、端点与 ZDR 开关。

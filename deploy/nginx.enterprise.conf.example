@@ -1,4 +1,4 @@
-# TLS reverse proxy for the AniMark runner (nginx on the runner host).
+# TLS reverse proxy for the Animark runner (nginx on the runner host).
 # Copy to /etc/nginx/conf.d/animark-runner.conf, replace the host name and certificate paths,
 # then: nginx -t && systemctl reload nginx
 server {
