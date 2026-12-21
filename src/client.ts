@@ -90,7 +90,7 @@ export const LOCAL_TIMEOUT_MS = 180_000;
 export const LOCAL_ENCODE_TIMEOUT_MS = 700_000;
 const MAX_ATTEMPTS = 4;
 const MAX_WAIT_MS = 65_000;
-export const START_HINT = "Start a local runner with `animark daemon start`, or set ANIMARK_API_KEY to allow the AniMark cloud.";
+export const START_HINT = "Start a local runner with `animark daemon start`, or set ANIMARK_API_KEY to allow the Animark cloud.";
 
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 

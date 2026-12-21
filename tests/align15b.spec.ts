@@ -268,7 +268,7 @@ describe("version compatibility", () => {
     const noVersion = await cli(["--version"], {}, { mcpVersion: "2.0.0" });
     expect(noVersion.out[1]).toBe("backend: animark-runner unknown version at http://127.0.0.1:8787 (MCP 2.0.0)");
     const cloud = await cli(["--version", "--backend", "cloud"], {});
-    expect(cloud.out[1]).toBe("backend: AniMark cloud at https://www.animark.org (MCP 2.1.0)");
+    expect(cloud.out[1]).toBe("backend: Animark cloud at https://www.animark.org (MCP 2.1.0)");
   });
 
   it("--version without a reachable backend still succeeds", async () => {

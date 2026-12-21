@@ -2,8 +2,8 @@
 
 [![CI](https://github.com/animark-org/runner/actions/workflows/ci.yml/badge.svg)](https://github.com/animark-org/runner/actions/workflows/ci.yml)
 
-Render, validate and lint [AniMark](https://www.animark.org) diagrams from the command line, and deploy the
-AniMark runner inside your own VPC.
+Render, validate and lint [Animark](https://www.animark.org) diagrams from the command line, and deploy the
+Animark runner inside your own VPC.
 
 Two things share this name: the **Animark CLI** is the npm package `@animark-org/runner`, and the **runner image** is the
 container `ghcr.io/animark-org/runner`. The CLI talks to a runner; this repository ships the CLI and the runner's deployment templates.
@@ -13,7 +13,7 @@ This package is a thin client: parsing and rendering happen in a backend. Pick o
 | | SaaS cloud | Enterprise VPC |
 | --- | --- | --- |
 | Backend | `https://www.animark.org/api/mcp` | your own `animark-runner` container |
-| Diagram source | sent to AniMark | stays in your network |
+| Diagram source | sent to Animark | stays in your network |
 | Output | SVG, PNG preview | SVG, PNG, GIF, MP4 (MP4 needs ffmpeg in the image) |
 | Needs | `ANIMARK_API_KEY` | Docker and access to the runner image |
 
@@ -47,7 +47,7 @@ claude mcp add animark -- animark mcp --backend cloud
 
 ## Enterprise VPC mode
 
-> The `animark-runner` image is **not public**. It is distributed through a private registry: ask AniMark for
+> The `animark-runner` image is **not public**. It is distributed through a private registry: ask Animark for
 > access, then `docker login ghcr.io`. This repository holds the client and the deployment templates only.
 
 | Image | Contents |

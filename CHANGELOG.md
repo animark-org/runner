@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- 品牌写法统一为 Animark（仅对外文字：README、CLI 提示与错误信息、部署文档与示例配置注释、包描述；环境变量、包名、命令名、URL 不变）
 - `animark lint --style`: runs the visual-spec style rules through `validate_dsl` (`style: true`). Findings keep their own severity (`error` / `warning` / `info`), `--fail-on` applies to them, text output adds `(fix: …)`, `--json` keeps `fix` / `docs` and adds `infos`. A backend without style support (MCP < 2.1.0) is an error (exit 2) that names the minimum version and how to upgrade the runner or use `--backend cloud`; without `--style` nothing changes
 - `--locale` accepts `en|zh-CN|zh-TW|zh-HK|ja` (the render service's list; the cloud takes `en` and `zh-CN`). Without it the locale is inferred from `LC_ALL` / `LANG` (`zh*` → `zh-CN`, else `en`) and always sent. A runner that rejects the parameter is retried once without it, with one notice
 - `--timeout <seconds>`; local default 180 s, local GIF / MP4 700 s (was 180 s for everything), cloud capped at 60 s. Timeout errors explain how the runner limit, the proxy timeout and the CLI timeout relate and how to raise each
@@ -35,5 +36,5 @@ First standalone release of `@animark-org/runner`.
 - `animark validate` / `animark lint`: CI gate with `--fail-on` and text or JSON reports
 - `animark sync`: build architecture, C4, ER or flowchart diagrams from a codebase, scanned locally
 - `animark daemon`: run the `animark-runner` container on loopback
-- `animark mcp`: stdio MCP bridge to the local runner or the AniMark cloud
+- `animark mcp`: stdio MCP bridge to the local runner or the Animark cloud
 - Enterprise VPC templates in `deploy/`: Docker Compose, Caddy and nginx
