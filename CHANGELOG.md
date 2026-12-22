@@ -1,19 +1,19 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 - 2026-12-23
 
+Requires an animark-web server from batch 8e or later (a local runner image or the Animark cloud): older services ignore `colorMode` and `locale` and reject the `paper` / `paper-dark` theme names. `light` / `dark` keep working everywhere.
+
+- `animark render --theme` also accepts `paper` / `paper-dark`; new `--color-mode semantic|literal`, forwarded to the render service
 - 品牌写法统一为 Animark（仅对外文字：README、CLI 提示与错误信息、部署文档与示例配置注释、包描述；环境变量、包名、命令名、URL 不变）
 - `animark lint --style`: runs the visual-spec style rules through `validate_dsl` (`style: true`). Findings keep their own severity (`error` / `warning` / `info`), `--fail-on` applies to them, text output adds `(fix: …)`, `--json` keeps `fix` / `docs` and adds `infos`. A backend without style support (MCP < 2.1.0) is an error (exit 2) that names the minimum version and how to upgrade the runner or use `--backend cloud`; without `--style` nothing changes
 - `--locale` accepts `en|zh-CN|zh-TW|zh-HK|ja` (the render service's list; the cloud takes `en` and `zh-CN`). Without it the locale is inferred from `LC_ALL` / `LANG` (`zh*` → `zh-CN`, else `en`) and always sent. A runner that rejects the parameter is retried once without it, with one notice
 - `--timeout <seconds>`; local default 180 s, local GIF / MP4 700 s (was 180 s for everything), cloud capped at 60 s. Timeout errors explain how the runner limit, the proxy timeout and the CLI timeout relate and how to raise each
 - Version compatibility: `/health` version is kept; options an older runner would ignore (`--theme`, `--color-mode`, `--locale`) are announced once before use. `animark --version` also prints the connected backend (second line)
 - The `@pin` notice reads the type list from the backend's `list_diagram_types` (MCP 2.1.0) and falls back to the bundled list; `npm run check-catalog-live` compares the bundled list with the live service and runs before a release
-
-## 1.1.0 - 2026-12-18
-
-Requires an animark-web server from batch 8e or later (a local runner image or the Animark cloud): older services ignore `colorMode` and `locale` and reject the `paper` / `paper-dark` theme names. `light` / `dark` keep working everywhere.
-
-- `animark render --theme` also accepts `paper` / `paper-dark`; new `--color-mode semantic|literal` and `--locale en|zh-CN` (default `en`), forwarded to the render service
+- A 401 from the cloud also says where to generate a new token: avatar menu → API Token, or https://www.animark.org/settings/tokens
+- `animark daemon` and the Compose template default to the runner image `ghcr.io/animark-org/runner:1.2.0` (without ffmpeg: SVG, PNG, GIF); use `:1.2.0-ffmpeg` for MP4. `ANIMARK_RUNNER_IMAGE` / `--image` still override it
+- Enterprise templates: nginx and Caddy read timeouts raised from 150 s to 660 s, and Compose sets `ANIMARK_RUNNER_RENDER_TIMEOUT_MS` (default 600000)
 
 ## 1.0.1
 

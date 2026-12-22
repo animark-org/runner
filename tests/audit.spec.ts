@@ -176,6 +176,10 @@ describe("commercial errors", () => {
     await expect(cloud(status(code, body)).forward({})).rejects.toThrow(expected);
   });
 
+  it("says on a cloud 401 where to generate a new token", async () => {
+    await expect(cloud(status(401)).forward({})).rejects.toThrow("avatar menu → API Token, or at https://www.animark.org/settings/tokens");
+  });
+
   it("explains an exhausted 429 retry budget", async () => {
     const sleep = vi.fn(async () => {});
     const client = new RunnerClient({ kind: "cloud", baseUrl: "https://www.animark.org", mcpUrl: CLOUD_MCP_URL }, { fetch: status(429), sleep });
