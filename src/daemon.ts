@@ -1,11 +1,14 @@
 // `animark daemon`: a thin wrapper around the local docker CLI.
 import { spawn } from "node:child_process";
-import { probe } from "./client";
+import { CLOUD_HINT, probe } from "./client";
 import { CliError } from "./errors";
 import type { Log } from "./render";
 
 export const CONTAINER_NAME = "animark-runner";
-export const DEFAULT_IMAGE = "ghcr.io/animark-org/runner:1.2.0";
+export const DEFAULT_IMAGE = "ghcr.io/animark-org/runner:1.1.0";
+/** the runner image is private: how docker words a refused or failed pull from ghcr ("permission denied" is the local socket) */
+const PULL_REFUSED = /unauthorized|(?<!permission )denied|manifest unknown|(?:manifest|ghcr\.io)[^\n]*not found/i;
+export const IMAGE_ACCESS_HINT = "The local runner image needs access to be granted: contact ops@animark.org.";
 export const DEFAULT_PORT = 8787;
 export const DAEMON_ACTIONS = ["start", "stop", "status", "logs"] as const;
 export type DaemonAction = (typeof DAEMON_ACTIONS)[number];
@@ -124,7 +127,8 @@ export async function daemonCommand(command: DaemonCommand, deps: DaemonDeps, lo
   ]);
   if (started.code !== 0) {
     await deps.docker(["rm", "--force", CONTAINER_NAME]);
-    throw new CliError(`docker run failed: ${started.stderr.trim()}`);
+    const hint = command.image.startsWith("ghcr.io/animark-org/") && PULL_REFUSED.test(started.stderr) ? `\n${IMAGE_ACCESS_HINT}\n${CLOUD_HINT}` : "";
+    throw new CliError(`docker run failed: ${started.stderr.trim()}${hint}`);
   }
   if (!(await waitForHealth(port, deps))) throw new CliError(`${CONTAINER_NAME} did not become healthy; see \`animark daemon logs\``);
   log.out(`${CONTAINER_NAME} ready at http://127.0.0.1:${port}`);

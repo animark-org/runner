@@ -30,7 +30,8 @@ describe("dist/cli.js", () => {
     ["private key", /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
     ["local home path", /\/(?:Users|home)\/[A-Za-z0-9._-]+\//],
   ])("contains no %s", (_label, pattern) => {
-    expect(bundle).not.toMatch(pattern);
+    // the role address for runner image access is the one allowed exception
+    expect(bundle.replaceAll("ops@animark.org", "")).not.toMatch(pattern);
   });
 
   it("has no source import that leaves the package", () => {

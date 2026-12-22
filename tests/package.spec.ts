@@ -35,9 +35,9 @@ describe("deploy templates", () => {
 });
 
 describe("image tag and timeout chain", () => {
-  const PINNED = "ghcr.io/animark-org/runner:1.2.0";
+  const PINNED = "ghcr.io/animark-org/runner:1.1.0";
 
-  it("daemon defaults to the pinned image without ffmpeg, never a moving tag", () => {
+  it("daemon defaults to the pinned image, never a moving tag", () => {
     expect(DEFAULT_IMAGE).toBe(PINNED);
     expect(DEFAULT_IMAGE).not.toMatch(/:(latest|no-ffmpeg)$/);
   });

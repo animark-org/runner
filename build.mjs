@@ -36,7 +36,8 @@ function fail(reason) {
 const foreign = Object.keys(metafile.inputs).filter((f) => !f.startsWith("src/"));
 if (foreign.length) fail(`Bundle pulls in files outside src/:\n  ${foreign.join("\n  ")}`);
 
-const bundle = readFileSync(outfile, "utf8");
+// the one address the CLI may print (runner image access); every other one still fails the build
+const bundle = readFileSync(outfile, "utf8").replaceAll("ops@animark.org", "");
 const FORBIDDEN = [
   ["engine source reference", /src\/(?:core|diagrams)\/|AnimarkEngine|runner-server/],
   ["e-mail address", /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}/],

@@ -2,7 +2,7 @@ import { PassThrough } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
 import { run } from "../src/cli";
 import { CLOUD_MCP_URL, resolveBackend, RunnerClient } from "../src/client";
-import { daemonCommand, type Docker, type DockerResult } from "../src/daemon";
+import { daemonCommand, DEFAULT_IMAGE, type Docker, type DockerResult } from "../src/daemon";
 import { runBridge } from "../src/mcp-bridge";
 import { fakeFetch, makeDeps, type Call } from "./helpers";
 
@@ -147,5 +147,41 @@ describe("daemon", () => {
   it("surfaces a docker daemon that is not running", async () => {
     const docker = fakeDocker([{ code: 1, stderr: "Cannot connect to the Docker daemon" }], []);
     await expect(daemonCommand({ action: "start", image: "i", follow: false }, { docker, fetch: fakeFetch(), sleep: async () => {} }, log())).rejects.toThrow("Cannot connect");
+  });
+});
+
+describe("runner image access", () => {
+  const start = (stderr: string, image = DEFAULT_IMAGE) => {
+    const docker: Docker = async (args) =>
+      args[0] === "inspect" ? { code: 1, stdout: "", stderr: "No such container" } : { code: args[0] === "run" ? 125 : 0, stdout: "", stderr };
+    const log = { out: () => {}, err: () => {} };
+    return daemonCommand({ action: "start", image, follow: false }, { docker, fetch: fakeFetch(), sleep: async () => {} }, log).then(
+      () => "",
+      (e: Error) => e.message,
+    );
+  };
+
+  it.each([
+    'Head "https://ghcr.io/v2/animark-org/runner/manifests/1.1.0": unauthorized',
+    "Error response from daemon: denied",
+    "manifest unknown",
+    `failed to resolve reference "${DEFAULT_IMAGE}": ${DEFAULT_IMAGE}: not found`,
+  ])("a refused pull says how to get access: %s", async (stderr) => {
+    const message = await start(stderr);
+    expect(message).toContain("contact ops@animark.org");
+    expect(message).toContain("Or use --backend cloud");
+  });
+
+  it("other docker failures, and other images, get no access hint", async () => {
+    expect(await start("Bind for 127.0.0.1:8787 failed: port is already allocated")).not.toContain("ops@");
+    expect(await start("permission denied while trying to connect to the Docker daemon socket")).not.toContain("ops@");
+    expect(await start("denied", "registry.corp.example/runner:1")).not.toContain("ops@");
+  });
+
+  it.each(["auto", "local"] as const)("a missing local runner points to the cloud (--backend %s)", async (mode) => {
+    const fetch = (async () => {
+      throw new Error("ECONNREFUSED");
+    }) as unknown as typeof globalThis.fetch;
+    await expect(resolveBackend(mode, {}, { fetch })).rejects.toThrow("Or use --backend cloud");
   });
 });
