@@ -1,0 +1,19 @@
+deployment
+direction TB
+title Kubernetes deployment
+
+node users : Users { shape: pill }
+node ingress : Ingress controller
+
+box shop : Namespace: shop {
+  node web : web (3 replicas) { current: true }
+  node api : api (3 replicas)
+  node worker : worker (2 replicas)
+  node db : PostgreSQL StatefulSet { shape: database }
+}
+
+users -> ingress : HTTPS { particles: true }
+ingress -> web : Route / { particles: true }
+web -> api : REST { particles: true }
+api -> db : SQL { particles: true }
+api -> worker : Queue jobs { style: dotted }
