@@ -12,7 +12,8 @@ Requires an animark-web server from batch 8e or later (a local runner image or t
 - Version compatibility: `/health` version is kept; options an older runner would ignore (`--theme`, `--color-mode`, `--locale`) are announced once before use. `animark --version` also prints the connected backend (second line)
 - The `@pin` notice reads the type list from the backend's `list_diagram_types` (MCP 2.1.0) and falls back to the bundled list; `npm run check-catalog-live` compares the bundled list with the live service and runs before a release
 - A 401 from the cloud also says where to generate a new token: avatar menu → API Token, or https://www.animark.org/settings/tokens
-- `animark daemon` and the Compose template default to the runner image `ghcr.io/animark-org/runner:1.2.0` (without ffmpeg: SVG, PNG, GIF); use `:1.2.0-ffmpeg` for MP4. `ANIMARK_RUNNER_IMAGE` / `--image` still override it
+- `animark daemon` and the Compose template default to the runner image `ghcr.io/animark-org/runner:1.1.0` (includes ffmpeg: SVG, PNG, GIF, MP4). `ANIMARK_RUNNER_IMAGE` / `--image` still override it
+- The runner image is private: when `animark daemon start` cannot pull it, the error says how to get access, and errors about a missing local runner also point to `--backend cloud`
 - Enterprise templates: nginx and Caddy read timeouts raised from 150 s to 660 s, and Compose sets `ANIMARK_RUNNER_RENDER_TIMEOUT_MS` (default 600000)
 
 ## 1.0.1

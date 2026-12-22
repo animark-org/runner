@@ -9,8 +9,8 @@ name: animark-runner
 
 services:
   animark-runner:
-    # Pinned on purpose. :1.2.0 has no ffmpeg (SVG / PNG / GIF); set ANIMARK_RUNNER_IMAGE=ghcr.io/animark-org/runner:1.2.0-ffmpeg for MP4.
-    image: ${ANIMARK_RUNNER_IMAGE:-ghcr.io/animark-org/runner:1.2.0}
+    # Pinned on purpose. :1.1.0 includes ffmpeg (GPL build; SVG / PNG / GIF / MP4); set ANIMARK_RUNNER_IMAGE=ghcr.io/animark-org/runner:1.1.0-no-ffmpeg for a build without it.
+    image: ${ANIMARK_RUNNER_IMAGE:-ghcr.io/animark-org/runner:1.1.0}
     restart: unless-stopped
     user: "1000:1000" # the `node` user of the base image
     ports:

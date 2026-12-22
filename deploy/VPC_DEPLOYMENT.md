@@ -49,19 +49,18 @@ iptables -I DOCKER-USER -s "$SUBNET" -m conntrack --ctstate NEW -j DROP
 
 | 标签 | 说明 |
 | --- | --- |
-| `1.2.0` | **默认**。固定版本、不可变；不含 GPL 编解码器。SVG / PNG / GIF 可用，MP4 返回 501 |
-| `1.2.0-ffmpeg` | 固定版本、不可变；包含 Debian 的 `ffmpeg`（GPL 构建），额外支持 MP4 |
-| `latest`、`no-ffmpeg` | 浮动别名，指向最新的**不含** ffmpeg 的构建。模板与 CLI 的默认值都不使用，生产环境不要使用 |
-| `ffmpeg` | 浮动别名，指向最新的**含** ffmpeg 的构建。生产环境不要使用 |
+| `1.1.0` | **默认**。固定版本；包含 `ffmpeg`（GPL 构建），支持 SVG / PNG / GIF / MP4 |
+| `1.1.0-no-ffmpeg` | 固定版本；不含 `ffmpeg`，MP4 不可用 |
+| `latest` | 浮动标签。模板与 CLI 的默认值都不使用，生产环境不要使用 |
 
 升级时有意识地修改标签，不要依赖浮动标签。
 
-`no-ffmpeg` 的基础镜像仍含 `bash`、`coreutils` 等 GPL 系统工具，分发前请做 SBOM 审计。
+不含 `ffmpeg` 的镜像，其基础镜像仍含 `bash`、`coreutils` 等 GPL 系统工具，分发前请做 SBOM 审计。
 
 搬运到离线环境：
 
 ```bash
-docker save ghcr.io/animark-org/runner:1.2.0 | gzip > animark-runner.tar.gz
+docker save ghcr.io/animark-org/runner:1.1.0 | gzip > animark-runner.tar.gz
 docker load < animark-runner.tar.gz
 ```
 
@@ -69,8 +68,8 @@ docker load < animark-runner.tar.gz
 
 ```bash
 export ANIMARK_RUNNER_TOKEN="$(openssl rand -hex 32)"          # 存入密钥管理系统
-# 默认镜像即 :1.2.0（无 ffmpeg）；需要导出 MP4 时才改成 :1.2.0-ffmpeg
-# export ANIMARK_RUNNER_IMAGE=ghcr.io/animark-org/runner:1.2.0-ffmpeg
+# 默认镜像即 :1.1.0（含 ffmpeg）；不希望带 ffmpeg 时改成 :1.1.0-no-ffmpeg
+# export ANIMARK_RUNNER_IMAGE=ghcr.io/animark-org/runner:1.1.0-no-ffmpeg
 docker compose -f docker-compose.enterprise.yml up -d
 ```
 
@@ -87,10 +86,10 @@ docker compose -f docker-compose.enterprise.yml up -d
 ```bash
 BASE=https://animark-runner.corp.example.com
 
-# 1. 健康检查（免鉴权）；无 ffmpeg 镜像的 formats 不含 mp4
+# 1. 健康检查（免鉴权）；默认镜像的 formats 含 mp4，无 ffmpeg 镜像不含
 curl -fsS "$BASE/health"
 
-# 1b. /health 返回的 version 必须与镜像标签一致（标签 1.2.0 或 1.2.0-ffmpeg → version 为 1.2.0）
+# 1b. /health 返回的 version 必须与镜像标签一致（标签 1.1.0 或 1.1.0-no-ffmpeg → version 为 1.1.0）
 docker compose -f docker-compose.enterprise.yml config --images        # 在 runner 主机上看实际使用的标签
 curl -fsS "$BASE/health" | grep -o '"version":"[^"]*"'
 

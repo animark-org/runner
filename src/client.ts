@@ -90,6 +90,7 @@ export const LOCAL_TIMEOUT_MS = 180_000;
 export const LOCAL_ENCODE_TIMEOUT_MS = 700_000;
 const MAX_ATTEMPTS = 4;
 const MAX_WAIT_MS = 65_000;
+export const CLOUD_HINT = "Or use --backend cloud (no local image needed).";
 export const START_HINT = "Start a local runner with `animark daemon start`, or set ANIMARK_API_KEY to allow the Animark cloud.";
 
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
@@ -143,12 +144,12 @@ export async function resolveBackend(mode: BackendMode, env: Env, deps: Pick<Cli
   if (mode === "cloud") return cloud;
   const health = await readHealth(baseUrl, deps.fetch);
   if (health) return { ...local, health };
-  if (mode === "local") throw new CliError(`No animark-runner answers at ${baseUrl}. Start one with \`animark daemon start\`.`);
+  if (mode === "local") throw new CliError(`No animark-runner answers at ${baseUrl}. Start one with \`animark daemon start\`.\n${CLOUD_HINT}`);
   if (apiKey) {
     notify(`animark: no local runner at ${baseUrl}, sending diagrams to ${cloud.baseUrl}`);
     return cloud;
   }
-  throw new CliError(`No animark-runner answers at ${baseUrl} and no cloud credential is configured.\n${START_HINT}`);
+  throw new CliError(`No animark-runner answers at ${baseUrl} and no cloud credential is configured.\n${START_HINT}\n${CLOUD_HINT}`);
 }
 
 interface ToolResult {
