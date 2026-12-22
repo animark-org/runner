@@ -5,39 +5,50 @@
 Render, validate and lint [Animark](https://www.animark.org) diagrams from the command line, and deploy the
 Animark runner inside your own VPC.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/animark-org/runner/main/assets/readme/hero-dark.png">
+  <img alt="Kubernetes deployment diagram rendered from an .animark file" src="https://raw.githubusercontent.com/animark-org/runner/main/assets/readme/hero-light.png" width="420">
+</picture>
+
+*[Source](assets/readme/hero.animark), fictional example.*
+
+**Cloud rendering is the recommended default (`--backend cloud`, no local image needed). The rendering image for local or private deployment needs access: contact ops@animark.org.**
+
 Two things share this name: the **Animark CLI** is the npm package `@animark-org/runner`, and the **runner image** is the
 container `ghcr.io/animark-org/runner`. The CLI talks to a runner; this repository ships the CLI and the runner's deployment templates.
 
 This package is a thin client: parsing and rendering happen in a backend. Pick one of two modes.
 
-| | SaaS cloud | Enterprise VPC |
+| | SaaS cloud (recommended) | Enterprise VPC |
 | --- | --- | --- |
 | Backend | `https://www.animark.org/api/mcp` | your own `animark-runner` container |
 | Diagram source | sent to Animark | stays in your network |
-| Output | SVG, PNG preview | SVG, PNG, GIF, MP4 (MP4 needs ffmpeg in the image) |
-| Needs | `ANIMARK_API_KEY` | Docker and access to the runner image |
+| Output | SVG, PNG preview | SVG, PNG, GIF, MP4 |
+| Needs | nothing else; `ANIMARK_API_KEY` is optional | Docker and access to the runner image |
 
 ## Install
 
 Node.js 22.17 or newer.
 
 ```bash
-npx @animark-org/runner --help          # no install
-npm install -g @animark-org/runner      # installs the `animark` command
+npm install -g @animark-org/runner      # installs the `animark` command (1.1.0 or newer)
 ```
 
 ## SaaS cloud mode
 
 ```bash
-export ANIMARK_API_KEY="<your key>"
 printf 'flowchart\nA[Start] --> B[End]\n' > hello.animark
 
 animark validate hello.animark --backend cloud
 animark render hello.animark -o hello.svg --backend cloud
 ```
 
-`--backend cloud` always uses the cloud. Without the flag (`auto`), a local runner wins if one answers and the
-cloud is used only when `ANIMARK_API_KEY` is set.
+Requests are rate limited per IP address. With `export ANIMARK_API_KEY="<your key>"` they are counted against your
+account instead ([quota table](https://www.animark.org/docs/integrations/mcp-server#hosted-endpoint-quota-requests-per-minute)).
+
+`--backend cloud` always uses the cloud. Without `--backend`, the CLI first looks for a local runner. If none answers
+and `ANIMARK_API_KEY` is not set, it stops with an error that suggests `--backend cloud`; if the key is set, it uses
+the cloud.
 
 To give an AI assistant the same backend over stdio:
 
@@ -47,18 +58,17 @@ claude mcp add animark -- animark mcp --backend cloud
 
 ## Enterprise VPC mode
 
-> The `animark-runner` image is **not public**. It is distributed through a private registry: ask Animark for
-> access, then `docker login ghcr.io`. This repository holds the client and the deployment templates only.
+> The `animark-runner` image is **not public**. It is distributed through a private registry: contact
+> ops@animark.org for access, then `docker login ghcr.io`. This repository holds the client and the deployment templates only.
 
 | Image | Contents |
 | --- | --- |
-| `ghcr.io/animark-org/runner:1.2.0` | **default.** Pinned version, no GPL codecs; SVG, PNG and GIF only |
-| `ghcr.io/animark-org/runner:1.2.0-ffmpeg` | pinned version with Debian's ffmpeg (a GPL build); adds MP4 export |
-| `ghcr.io/animark-org/runner:latest`, `:no-ffmpeg` | moving aliases to the newest build **without** ffmpeg; not used by any default, avoid them in production |
-| `ghcr.io/animark-org/runner:ffmpeg` | moving alias to the newest build **with** ffmpeg; avoid it in production |
+| `ghcr.io/animark-org/runner:1.1.0` | **default.** Pinned version with ffmpeg (a GPL build); SVG, PNG, GIF and MP4 |
+| `ghcr.io/animark-org/runner:1.1.0-no-ffmpeg` | pinned version without ffmpeg; no MP4 export |
+| `ghcr.io/animark-org/runner:latest` | moving tag, not used by any default; avoid it in production |
 
-Version tags are immutable. To upgrade, change the tag on purpose. `animark daemon` and the Compose file both default to `:1.2.0`;
-after starting, `curl /health` must report the same version as the tag.
+Upgrade by changing the tag on purpose. `animark daemon` and the Compose file both default to `:1.1.0`;
+after starting, `curl /health` must report version `1.1.0`.
 
 **1. Start the runner** on the host inside your VPC:
 
@@ -66,7 +76,7 @@ after starting, `curl /health` must report the same version as the tag.
 git clone https://github.com/animark-org/runner.git && cd runner
 
 export ANIMARK_RUNNER_TOKEN="$(openssl rand -hex 32)"                # keep it in your secret manager
-# export ANIMARK_RUNNER_IMAGE=ghcr.io/animark-org/runner:1.2.0-ffmpeg  # only if you need MP4; the default is :1.2.0
+# export ANIMARK_RUNNER_IMAGE=ghcr.io/animark-org/runner:1.1.0-no-ffmpeg  # build without ffmpeg; the default is :1.1.0
 
 docker compose -f deploy/docker-compose.enterprise.yml pull
 docker compose -f deploy/docker-compose.enterprise.yml up -d
@@ -87,10 +97,10 @@ export ANIMARK_RUNNER_URL=https://animark-runner.corp.example.com
 export ANIMARK_RUNNER_TOKEN="<token from step 1>"
 export NODE_EXTRA_CA_CERTS=/path/to/corp-ca.pem     # only with an internal CA
 
-animark render docs/ -o build/diagrams --backend local
+animark validate docs/ --backend local
 ```
 
-`--backend local` guarantees that nothing falls back to the cloud.
+`--backend local` (use it for rendering and linting too) guarantees that nothing falls back to the cloud.
 
 The templates ship in the npm package too (`$(npm root -g)/@animark-org/runner/deploy`). Firewall rules,
 offline image transfer and acceptance checks: [`deploy/VPC_DEPLOYMENT.md`](deploy/VPC_DEPLOYMENT.md) (Chinese).
@@ -147,8 +157,8 @@ before rendering. A runner that reports no version, or `dev`, is not judged. `an
 version, then the backend it can reach:
 
 ```
-1.1.0
-backend: animark-runner 1.1.0 at http://127.0.0.1:8787 (MCP 2.1.0)
+<cli version>
+backend: animark-runner <version> at http://127.0.0.1:8787 (MCP <version>)
 ```
 
 or `backend: not connected`; the exit code is `0` either way.
@@ -164,13 +174,15 @@ or `backend: not connected`; the exit code is `0` either way.
 #### render
 
 ```bash
-animark render diagram.amk                          # -> diagram.svg next to the source
-animark render diagram.amk -o out.png --scale 2     # format follows the extension
-animark render docs/ -o build/diagrams --format gif # keeps the directory structure
-animark render "docs/**/*.animark" --theme dark
-animark render diagram.amk --theme paper-dark --color-mode literal   # keep the DSL colours as written
-animark render docs/ --watch                        # re-render on save
+animark render diagram.amk --backend cloud                        # -> diagram.svg next to the source
+animark render diagram.amk -o out.png --backend cloud             # format follows the extension
+animark render docs/ -o build/diagrams --format png --backend cloud   # keeps the directory structure
+animark render "docs/**/*.animark" --theme dark --backend cloud
+animark render diagram.amk --theme paper-dark --color-mode literal --backend cloud   # keep the DSL colours as written
+animark render docs/ --watch --backend cloud                      # re-render on save
 ```
+
+GIF and MP4 export, and `--scale`, need a local runner (`--backend local`).
 
 Directories and patterns pick up `.animark` and `.amk` files, skipping `node_modules`. Quote patterns.
 `--theme` takes `paper` (default, same as `light`), `paper-dark` (same as `dark`), `light` or `dark`; a `theme` declared in the diagram wins. `--locale en|zh-CN|zh-TW|zh-HK|ja` sets the language of the text a diagram draws by itself (legends, counts, card labels) and the CJK glyph set; text from the DSL is never translated. Without it the locale comes from `LC_ALL`, then `LANG`: anything starting with `zh` is `zh-CN`, everything else `en`. The cloud renders `en` and `zh-CN` only. A local runner older than 1.1.0 that rejects the parameter is asked again without it, once, with one notice. `--timeout <seconds>`: see Timeouts. `--color-mode semantic` (default) maps colour names onto the Paper palette, `literal` keeps them as written. Static formats (svg / png) match the Studio export: status rings, danger edges and edge-label chips, no particles.
@@ -178,9 +190,9 @@ Directories and patterns pick up `.animark` and `.amk` files, skipping `node_mod
 #### validate / lint
 
 ```bash
-animark validate "docs/**/*.amk" --format json
-animark lint docs/ --fail-on warning
-animark lint docs/ --style --fail-on warning   # also run the visual-spec style rules
+animark validate "docs/**/*.amk" --format json --backend cloud
+animark lint docs/ --fail-on warning --backend cloud
+animark lint docs/ --style --fail-on warning --backend cloud   # also run the visual-spec style rules
 ```
 
 `lint` validates first, then checks for architecture anti-patterns. `--fail-on error|warning|none`
@@ -194,7 +206,7 @@ stops with exit code `2` and says what to do: update the runner image, or use `-
 reports "no findings" for rules that did not run. Without `--style`, `lint` behaves as before.
 
 `--json` (same as `--format json`) prints one JSON document to stdout and nothing else; progress and
-warnings go to stderr, so `animark lint docs/ --json | jq .` is safe in CI. `@pin` only positions nodes in some
+warnings go to stderr, so `animark lint docs/ --json --backend cloud | jq .` is safe in CI. `@pin` only positions nodes in some
 diagram types; in the others the CLI prints a `notice:` on stderr. It never changes the exit code. The list of
 types comes from the backend (`list_diagram_types`, MCP 2.1.0) and falls back to the list built into the CLI.
 
@@ -205,13 +217,13 @@ pre-commit:
   commands:
     animark:
       glob: "*.{animark,amk}"
-      run: animark lint {staged_files}
+      run: animark lint {staged_files} --backend cloud
 ```
 
 Husky (`.husky/pre-commit`):
 
 ```bash
-animark lint "docs/**/*.animark"
+animark lint "docs/**/*.animark" --backend cloud
 ```
 
 #### sync
@@ -236,7 +248,7 @@ once the code no longer has them; nodes you added by hand stay.
 #### daemon
 
 ```bash
-animark daemon start [--port 8787] [--image ghcr.io/animark-org/runner:1.2.0]   # :1.2.0-ffmpeg for MP4
+animark daemon start [--port 8787] [--image ghcr.io/animark-org/runner:1.1.0]
 animark daemon status
 animark daemon logs --follow
 animark daemon stop
@@ -246,8 +258,8 @@ The container is published on `127.0.0.1` only. If `ANIMARK_RUNNER_TOKEN` is set
 
 #### mcp
 
-A stdio MCP server that forwards to the selected backend, so AI tools can validate and render diagrams
-in air-gapped environments.
+A stdio MCP server that forwards to the selected backend, so AI tools can validate and render diagrams.
+With `--backend local` the diagrams stay on your machine or inside your own network.
 
 ```bash
 claude mcp add animark-local -- animark mcp --backend local
