@@ -4,21 +4,25 @@ on:
   push:
     tags: ["v*"]
 
+# one release per tag at a time; a publish that has started is never cancelled
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
-  contents: write # create the GitHub release
-  id-token: write # npm provenance
+  contents: read
 
 jobs:
-  release:
+  # Runs before anyone is asked to approve: a bad tag or a stale catalog fails here
+  verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "24"
-          registry-url: https://registry.npmjs.org
-      - name: Tag matches package.json
-        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+          node-version: 24
+      - name: Tag must match package.json
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
@@ -26,10 +30,51 @@ jobs:
       - run: npm pack --dry-run
       # the bundled diagram catalog must match what the live service reports (exit 3 = could not decide: rerun)
       - run: npm run check-catalog-live
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    # Required reviewers on this environment give the manual approval
+    environment: release
+    permissions:
+      contents: write # GitHub Release
+      id-token: write # npm trusted publishing (OIDC) and provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # registry-url makes setup-node write an .npmrc that reads NODE_AUTH_TOKEN (a placeholder
+      # when unset). npm needs that .npmrc to find the registry for the OIDC token exchange.
+      # No NPM_TOKEN secret is used. Cache is off so nothing restored can affect a release.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+      - name: Node must support trusted publishing (22.14 or newer)
+        run: |
+          v="$(node --version)"
+          v="${v#v}"
+          echo "node $v"
+          printf '22.14.0\n%s\n' "$v" | sort -V -C || { echo "node $v is too old for trusted publishing"; exit 1; }
+      - name: npm must support trusted publishing (11.5.1 or newer)
+        run: |
+          v="$(npm --version)"
+          echo "npm $v"
+          printf '11.5.1\n%s\n' "$v" | sort -V -C || { echo "npm $v is too old for trusted publishing"; exit 1; }
+      - name: No npm token secret may be configured
+        run: |
+          # setup-node sets NODE_AUTH_TOKEN to a placeholder: allow that value only
+          case "${NODE_AUTH_TOKEN:-}" in
+            ""|"XXXXX-XXXXX-XXXXX-XXXXX") ;;
+            *) echo "NODE_AUTH_TOKEN holds a real value"; exit 1 ;;
+          esac
+          test -z "${NPM_TOKEN:-}" || { echo "NPM_TOKEN is set"; exit 1; }
+          # Static check: the workflow must not reference the secret or feed a secret to NODE_AUTH_TOKEN
+          if grep -nE 'secrets[.]NPM_TOKEN|NODE_AUTH_TOKEN:.*secrets[.]' .github/workflows/release.yml; then
+            echo "release.yml references an npm token secret"; exit 1
+          fi
+      - run: npm ci
       - run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-      - name: Create GitHub release
-        run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
+      # Created last, so a failed publish leaves no release behind
+      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
